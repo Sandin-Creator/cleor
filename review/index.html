@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cleor Tarkistuskeskus</title>
+  <link rel="stylesheet" href="css/review.css" />
+</head>
+<body>
+  <header class="topbar" id="app-header">
+    <div class="topbar-zone topbar-left">
+      <div class="brand-logo" aria-label="Cleor">
+        <span class="brand-mark">C</span>
+        <span class="brand-text">Cleor</span>
+      </div>
+      <button type="button" id="btn-projects" class="project-switcher-btn" disabled>
+        <span id="current-project-label">Valitse projekti</span>
+        <span class="chevron">▾</span>
+      </button>
+      <button type="button" id="btn-new-project" class="btn btn-ghost btn-sm">+ Uusi projekti</button>
+    </div>
+
+    <div class="topbar-zone topbar-center" id="header-progress">
+      <div class="header-progress-block">
+        <span id="header-project-name" class="header-project-name">—</span>
+        <span id="header-rooms-stat" class="header-rooms-stat">0 / 0 hyväksytty</span>
+        <div class="header-progress-track">
+          <div id="header-progress-fill" class="header-progress-fill"></div>
+        </div>
+        <span id="header-progress-pct" class="header-progress-pct">0%</span>
+      </div>
+    </div>
+
+    <div class="topbar-zone topbar-actions">
+      <button type="button" id="btn-export-maara" class="btn btn-deliverable btn-sm" disabled
+        title="Lataa määräluetteloraportti (HTML)">Raportti</button>
+      <button type="button" id="btn-export-excel" class="btn btn-secondary btn-sm" disabled title="Vie Excel (CSV)">Excel</button>
+      <button type="button" id="btn-export-pdf" class="btn btn-secondary btn-sm" disabled title="Vie piirustus PDF/PNG">PDF</button>
+      <div class="overflow-menu-wrap">
+        <button type="button" id="btn-overflow-menu" class="btn btn-ghost btn-sm overflow-trigger" title="Lisää toiminnot" aria-haspopup="true">⋯</button>
+        <div id="overflow-menu" class="overflow-menu hidden" role="menu">
+          <button type="button" id="btn-export-json" class="overflow-item" disabled role="menuitem">Vie JSON</button>
+          <button type="button" id="btn-dev-load" class="overflow-item dev-only" role="menuitem">Dev-lataus</button>
+        </div>
+      </div>
+    </div>
+    <input type="file" id="file-annotations" accept=".json,application/json" hidden />
+    <input type="file" id="file-blueprint" accept="image/*" hidden />
+  </header>
+
+  <div id="empty-state" class="empty-state">
+    <div class="empty-hero">
+      <div class="empty-logo"><span>C</span></div>
+      <h1>Piirustuksen tarkistus ja varmistus</h1>
+      <p>Luo uusi projekti ja lataa piirustus PDF- tai PNG-muodossa. Cleor käsittelee sen automaattisesti.</p>
+      <div class="empty-actions">
+        <button type="button" id="btn-new-empty" class="btn btn-xl">+ Luo uusi projekti</button>
+        <button type="button" id="btn-browse-empty" class="btn btn-secondary btn-xl">Selaa projekteja</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="processing-overlay" class="processing-overlay hidden">
+    <div class="processing-card">
+      <div id="processing-body" class="processing-body">
+        <p class="processing-kicker">Käsitellään projektia</p>
+        <h2 id="processing-project-name" class="processing-project-name">Projekti</h2>
+        <div class="processing-current">
+          <span class="processing-label">Nykyinen vaihe</span>
+          <p id="processing-step" class="processing-step-text">Ladataan piirustusta...</p>
+        </div>
+        <div class="processing-progress-row">
+          <span class="processing-label">Edistyminen</span>
+          <span id="processing-percent" class="processing-percent">0%</span>
+        </div>
+        <div class="progress-bar processing-bar"><div id="processing-fill"></div></div>
+        <p id="processing-eta" class="processing-eta">Arvioidaan aikaa...</p>
+        <div class="processing-checklist-wrap">
+          <span class="processing-label">Vaiheet</span>
+          <ul id="processing-steps" class="processing-steps"></ul>
+        </div>
+      </div>
+      <div id="processing-error-panel" class="processing-error-panel hidden">
+        <h2 id="processing-error-title">Käsittely epäonnistui</h2>
+        <p class="processing-label">Epäonnistui vaiheessa</p>
+        <p id="processing-failed-step" class="processing-failed-step">—</p>
+        <p class="processing-label">Virhe</p>
+        <p id="processing-error-message" class="processing-error-message">—</p>
+        <div class="processing-error-actions">
+          <button type="button" id="processing-retry" class="btn">Yritä uudelleen</button>
+          <button type="button" id="processing-cancel" class="btn btn-secondary">Peruuta projekti</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <main id="workspace" class="workspace hidden">
+    <aside class="panel left">
+      <section class="project-summary-card" id="project-summary-card">
+        <h2 id="project-name" class="project-summary-name">—</h2>
+        <div class="project-stats-row">
+          <span class="pstat"><span id="stat-found" class="pstat-n">0</span> huonetta</span>
+          <span class="pstat pstat-ok"><span id="stat-approved" class="pstat-n">0</span> hyväks.</span>
+          <span class="pstat pstat-pending"><span id="stat-remaining" class="pstat-n">0</span> odottaa</span>
+        </div>
+        <div class="project-fixtures-row" id="project-totals">
+          <span class="fixture-inline fixture-toilet">WC <strong id="total-toilet">0</strong></span>
+          <span class="totals-sep">·</span>
+          <span class="fixture-inline fixture-sink">Allas <strong id="total-sink">0</strong></span>
+          <span class="totals-sep">·</span>
+          <span class="fixture-inline fixture-urinal">Urinaali <strong id="total-urinal">0</strong></span>
+        </div>
+        <p id="totals-note" class="totals-note"></p>
+        <div class="project-progress-compact">
+          <div class="progress-bar"><div id="progress-fill"></div></div>
+          <span id="progress-pct" class="project-progress-pct">0%</span>
+        </div>
+        <span id="upload-date" class="hidden" aria-hidden="true"></span>
+        <span id="project-status" class="hidden" aria-hidden="true"></span>
+      </section>
+
+      <section class="room-list-card">
+        <div class="room-list-header">
+          <h3>Huoneet</h3>
+          <div class="room-nav">
+            <button type="button" id="btn-prev-room" class="btn-icon" title="Edellinen huone">‹</button>
+            <button type="button" id="btn-next-room" class="btn-icon" title="Seuraava huone">›</button>
+          </div>
+        </div>
+        <ul id="room-list" class="room-list"></ul>
+      </section>
+    </aside>
+
+    <section class="panel center">
+      <div class="blueprint-toolbar">
+        <div class="toolbar-row toolbar-row-view">
+          <div class="toolbar-group">
+            <span class="toolbar-group-label">Näkymä</span>
+            <div class="toolbar-group-btns">
+              <button type="button" id="btn-fit" class="tool-chip" data-icon="fit" title="Sovita näyttöön"><span>Sovita</span></button>
+              <button type="button" id="btn-show-all-rooms" class="tool-chip tool-toggle" data-icon="layers" disabled title="Näytä kaikki huoneet"><span>Kaikki</span></button>
+            </div>
+          </div>
+          <div class="toolbar-group">
+            <span class="toolbar-group-label">Valinta</span>
+            <div class="toolbar-group-btns">
+              <button type="button" id="btn-tool-select" class="tool-chip tool-btn active" data-icon="select" title="Valitse"><span>Valitse</span></button>
+              <button type="button" id="btn-tool-pan" class="tool-chip tool-btn" data-icon="pan" title="Siirrä näkymää"><span>Siirrä</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="toolbar-row toolbar-row-edit">
+          <div class="toolbar-group">
+            <span class="toolbar-group-label">Huoneet</span>
+            <div class="toolbar-group-btns">
+              <button type="button" id="btn-add-room" class="tool-chip tool-btn" data-icon="room" disabled title="Lisää huone"><span>Lisää</span></button>
+              <button type="button" id="btn-edit-room" class="tool-chip tool-btn" data-icon="edit" disabled title="Muokkaa huonetta"><span>Muokkaa</span></button>
+              <button type="button" id="btn-convert-polygon" class="tool-chip tool-action" data-icon="polygon" disabled title="Muunna monikulmioksi"><span>Monikulmio</span></button>
+              <button type="button" id="btn-add-vertex" class="tool-chip tool-btn" data-icon="plus" disabled title="Lisää kulmapiste"><span>+ Piste</span></button>
+              <button type="button" id="btn-remove-vertex" class="tool-chip tool-btn" data-icon="minus" disabled title="Poista kulmapiste"><span>− Piste</span></button>
+              <button type="button" id="btn-delete-room" class="tool-chip tool-action danger" data-icon="trash" disabled title="Poista huone"><span>Poista</span></button>
+            </div>
+          </div>
+          <div class="toolbar-group">
+            <span class="toolbar-group-label">Kalusteet</span>
+            <div class="toolbar-group-btns">
+              <button type="button" id="btn-add-toilet" class="tool-chip tool-btn fixture-toilet" disabled title="Lisää WC-istuin"><span class="fixture-dot"></span><span>WC</span></button>
+              <button type="button" id="btn-add-sink" class="tool-chip tool-btn fixture-sink" disabled title="Lisää allas"><span class="fixture-dot"></span><span>Allas</span></button>
+              <button type="button" id="btn-add-urinal" class="tool-chip tool-btn fixture-urinal" disabled title="Lisää urinaali"><span class="fixture-dot"></span><span>Urinaali</span></button>
+              <button type="button" id="btn-delete-marker" class="tool-chip tool-btn danger" data-icon="close" disabled title="Poista kaluste"><span>Poista</span></button>
+            </div>
+          </div>
+          <div class="toolbar-group">
+            <span class="toolbar-group-label">Historia</span>
+            <div class="toolbar-group-btns">
+              <button type="button" id="btn-undo" class="tool-chip" data-icon="undo" disabled title="Kumoa"><span>Kumoa</span></button>
+              <button type="button" id="btn-redo" class="tool-chip" data-icon="redo" disabled title="Tee uudelleen"><span>Uudelleen</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="viewport" class="viewport">
+        <div id="canvas-wrap" class="canvas-wrap">
+          <img id="blueprint-img" alt="Piirustus" draggable="false" />
+          <svg id="overlay" class="overlay"></svg>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel right">
+      <div class="detail-panel" id="room-detail">
+        <div class="detail-panel-header">
+          <span id="detail-status-dot" class="status-dot yellow"></span>
+          <div class="detail-panel-title">
+            <h2 id="detail-label" class="detail-room-title">Valitse huone</h2>
+            <p id="detail-status-badge" class="detail-status-badge">Tarkistus vaaditaan</p>
+          </div>
+        </div>
+
+        <div class="review-actions" id="review-actions">
+          <button type="button" id="btn-approve" class="btn-review btn-review-approve" disabled>Hyväksy huone</button>
+          <button type="button" id="btn-reopen-room" class="btn-review btn-review-reopen hidden">Avaa uudelleen</button>
+        </div>
+
+        <dl class="detail-info-compact">
+          <div><dt>Huonetyyppi</dt><dd id="detail-room-type">—</dd></div>
+          <div><dt>Pinta-ala</dt><dd id="detail-area">—</dd></div>
+          <div class="info-full"><dt>Tunnistus</dt><dd id="detail-source-visible">—</dd></div>
+        </dl>
+
+        <div class="detail-counts-compact">
+          <span class="count-chip fixture-toilet">WC <strong id="final-toilet">0</strong></span>
+          <span class="count-chip fixture-sink">Allas <strong id="final-sink">0</strong></span>
+          <span class="count-chip fixture-urinal">Urinaali <strong id="final-urinal">0</strong></span>
+        </div>
+
+        <div class="conf-bar-section">
+          <div class="conf-bar-header">
+            <span id="conf-summary-label" class="conf-level-label">Korkea luotettavuus</span>
+            <span id="conf-overall" class="conf-level-pct">—</span>
+          </div>
+          <div class="conf-bar-track">
+            <div id="conf-bar-fill" class="conf-bar-fill high"></div>
+          </div>
+          <details class="tech-details">
+            <summary>Näytä tekniset tiedot</summary>
+            <div class="conf-tech-grid">
+              <div><span>OCR</span><span id="conf-ocr">—</span></div>
+              <div><span>Huone</span><span id="conf-room">—</span></div>
+              <div><span>Rajaus</span><span id="conf-boundary">—</span></div>
+              <div><span>Kalusteet</span><span id="conf-fixtures">—</span></div>
+            </div>
+            <p id="ai-explanation" class="tech-explanation hidden">—</p>
+          </details>
+        </div>
+
+        <div id="approval-meta" class="approval-meta-inline hidden">
+          <span id="approval-by-row"><strong id="approval-by">—</strong> · <span id="approval-date">—</span></span>
+        </div>
+        <p id="locked-hint" class="locked-hint hidden">Huone on vahvistettu. Muutokset vaativat avaamisen uudelleen.</p>
+
+        <div class="detail-reviewer-row">
+          <label for="reviewer-name" id="reviewer-label">Tarkistaja</label>
+          <input type="text" id="reviewer-name" class="room-edit-input" placeholder="Nimesi" />
+        </div>
+        <textarea id="approval-notes" class="detail-notes-input" rows="2" placeholder="Muistiinpanot"></textarea>
+
+        <details class="panel-fold">
+          <summary>Muokkaa tunnistetta</summary>
+          <label for="edit-room-id">Huone-ID</label>
+          <input type="text" id="edit-room-id" class="room-edit-input" placeholder="esim. WC 1017" disabled />
+          <label for="edit-room-type">Huonetyyppi</label>
+          <select id="edit-room-type" class="room-edit-input" disabled>
+            <option value="WC">WC</option>
+            <option value="WC/N">WC/N</option>
+            <option value="WC/M">WC/M</option>
+            <option value="KPH">KPH</option>
+            <option value="KYLPYHUONE">KYLPYHUONE</option>
+            <option value="PESUHUONE">PESUHUONE</option>
+            <option value="Other">Other</option>
+          </select>
+        </details>
+
+        <div id="selected-fixture-block" class="selected-fixture-block hidden">
+          <label for="marker-type-select">Valittu kaluste</label>
+          <select id="marker-type-select" class="marker-type-select">
+            <option value="toilet">WC-istuin</option>
+            <option value="sink">Allas</option>
+            <option value="urinal">Urinaali</option>
+          </select>
+        </div>
+
+        <details class="panel-fold">
+          <summary>Myyntiehdotukset</summary>
+          <div id="sales-list" class="sales-list"></div>
+        </details>
+
+        <details class="panel-fold">
+          <summary>Historia</summary>
+          <ul id="room-history-list" class="room-history-list"></ul>
+        </details>
+
+        <span id="detail-room-id" class="hidden" aria-hidden="true"></span>
+        <span id="detail-review-status" class="hidden" aria-hidden="true"></span>
+        <span id="detail-approval" class="hidden" aria-hidden="true"></span>
+        <span id="detail-source" class="hidden" aria-hidden="true"></span>
+        <span id="ai-toilet" class="hidden" aria-hidden="true"></span>
+        <span id="ai-sink" class="hidden" aria-hidden="true"></span>
+        <span id="ai-urinal" class="hidden" aria-hidden="true"></span>
+        <span id="approval-card-title" class="hidden" aria-hidden="true"></span>
+        <div id="approval-card" class="hidden" aria-hidden="true"></div>
+        <p id="approval-record" class="hidden" aria-hidden="true"></p>
+        <p id="tool-status" class="hidden" aria-hidden="true"></p>
+      </div>
+    </aside>
+  </main>
+
+  <dialog id="modal-projects" class="modal">
+    <div class="modal-header">
+      <h2>Projektit</h2>
+      <button type="button" class="btn btn-icon modal-close" data-close="modal-projects">✕</button>
+    </div>
+    <input type="search" id="project-search" class="modal-search" placeholder="Hae projekteja..." />
+    <ul id="project-switcher-list" class="project-switcher-list"></ul>
+    <div class="modal-footer">
+      <button type="button" id="btn-new-from-switcher" class="btn">+ Luo uusi projekti</button>
+    </div>
+  </dialog>
+
+  <dialog id="modal-create" class="modal modal-wide">
+    <div class="modal-header">
+      <h2>Luo uusi projekti</h2>
+      <button type="button" class="btn btn-icon modal-close" data-close="modal-create">✕</button>
+    </div>
+    <form id="form-create-project">
+      <label for="create-name">Projektin nimi</label>
+      <input type="text" id="create-name" required placeholder="Koulun remontti 2026" />
+      <label>Lataa tiedostot</label>
+      <div id="drop-zone" class="drop-zone">
+        <p>Vedä ja pudota piirustus PDF tai PNG tähän</p>
+        <p class="drop-hint">Valinnainen: annotations.json (ohita automaattitunnistus)</p>
+        <button type="button" id="btn-pick-files" class="btn btn-secondary">Valitse tiedostot</button>
+        <input type="file" id="create-files" multiple accept=".pdf,.png,.jpg,.jpeg,.json,image/*,application/json" hidden />
+      </div>
+      <ul id="upload-file-list" class="upload-file-list"></ul>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary modal-close" data-close="modal-create">Peruuta</button>
+        <button type="submit" class="btn">Luo ja käsittele</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

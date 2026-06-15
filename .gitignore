@@ -1,0 +1,8 @@
+.env
+tmp/
+.projects/
+output/
+bin/
+.venv/
+__pycache__/
+*.pyc

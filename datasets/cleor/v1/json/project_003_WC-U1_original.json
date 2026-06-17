@@ -1,0 +1,29 @@
+{
+  "project_id": "project_003",
+  "source_blueprint": "original/blueprint.png",
+  "room_id": "WC-U1",
+  "room_label": "WC ilman tunnusta",
+  "room_type": "WC",
+  "detection_source": "Room detection + fixture counting",
+  "review_status": "red",
+  "bbox_full": [
+    3702,
+    6166,
+    80,
+    30
+  ],
+  "markers": [],
+  "counts": {
+    "toilet": 1,
+    "sink": 0,
+    "urinal": 0
+  },
+  "confidence": {
+    "room": 0.5,
+    "boundary": 0.45,
+    "fixtures": 0.55,
+    "ocr": 0.4,
+    "overall": 0.48
+  },
+  "exported_at": "2026-06-17T06:59:32Z"
+}

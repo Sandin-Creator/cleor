@@ -48,6 +48,12 @@ func FilterBathroomLabelsWithWords(labels []models.BathroomLabel, words []models
 		if !IsBathroomLabelType(labelType) {
 			continue
 		}
+		if label.Source == "stall_inferred" && strings.TrimSpace(label.RoomCode) == "" {
+			continue
+		}
+		if label.Source == "label_only" && label.RoomCode == "" && label.Confidence < 0.4 {
+			continue
+		}
 		if label.RoomCode != "" &&
 			!strings.HasPrefix(label.RoomCode, "10") &&
 			!strings.HasPrefix(label.RoomCode, "A") &&
@@ -136,7 +142,7 @@ func FilterBathroomLabelsWithWords(labels []models.BathroomLabel, words []models
 				near := false
 				for _, other := range aSeries {
 					dist := math.Hypot(float64(label.CX-other.CX), float64(label.CY-other.CY))
-					if dist < 250 {
+					if dist < 280 {
 						near = true
 						break
 					}
@@ -144,6 +150,39 @@ func FilterBathroomLabelsWithWords(labels []models.BathroomLabel, words []models
 				if near {
 					continue
 				}
+			}
+			next = append(next, label)
+		}
+		filtered = next
+	}
+
+	var paired []models.BathroomLabel
+	for _, label := range filtered {
+		if label.Source == "paired" && label.RoomCode != "" {
+			paired = append(paired, label)
+		}
+	}
+	if len(paired) > 0 {
+		next := make([]models.BathroomLabel, 0, len(filtered))
+		for _, label := range filtered {
+			if label.RoomCode != "" || label.Source != "label_only" {
+				next = append(next, label)
+				continue
+			}
+			if !IsBathroomLabelType(NormalizeText(label.LabelText)) {
+				next = append(next, label)
+				continue
+			}
+			nearPaired := false
+			for _, other := range paired {
+				dist := math.Hypot(float64(label.CX-other.CX), float64(label.CY-other.CY))
+				if dist < 280 {
+					nearPaired = true
+					break
+				}
+			}
+			if nearPaired {
+				continue
 			}
 			next = append(next, label)
 		}

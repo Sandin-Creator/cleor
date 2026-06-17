@@ -62,6 +62,10 @@ func LabelCenter(h models.LabelHighlight) (int, int) {
 // LabelExclusionRect is label text + room area — exclude from fixture markers.
 func LabelExclusionRect(h models.LabelHighlight, pad, downExtra int) (x1, y1, x2, y2 int) {
 	lx, ly, lw, lh := h.BBox[0], h.BBox[1], h.BBox[2], h.BBox[3]
+	if h.Source == "stall_door" {
+		doorW := min(48, lw/5)
+		return lx + lw - doorW - pad, ly - pad, lx + lw + pad, ly + lh + pad + downExtra
+	}
 	return lx - pad, ly - pad, lx + lw + pad, ly + lh + pad + downExtra
 }
 
@@ -81,6 +85,9 @@ func ExtractLabelROI(gray gocv.Mat, highlight models.LabelHighlight, up, side, d
 	var x1, x2 int
 	upper := strings.ToUpper(roomID)
 	switch {
+	case highlight.Source == "stall_door":
+		x1 = max(0, lx-16)
+		x2 = min(w, lx+lw+16)
 	case letterRoom && upper == "N":
 		x1 = max(0, cx-int(float64(side)*0.65)-pad)
 		x2 = min(w, cx+int(float64(side)*1.25)+pad)
@@ -103,6 +110,9 @@ func ExtractLabelROI(gray gocv.Mat, highlight models.LabelHighlight, up, side, d
 
 	var y1, y2 int
 	switch {
+	case highlight.Source == "stall_door":
+		y1 = max(0, ly-16)
+		y2 = min(h, ly+lh+16)
 	case letterRoom && upper == "N":
 		y1 = max(0, cy-up)
 		y2 = min(h, cy+max(120, int(float64(down)*0.85)))
@@ -146,6 +156,11 @@ func MaskLabelBoxesInROI(roi *gocv.Mat, highlights []models.LabelHighlight, ox, 
 
 // BathroomZoneBounds returns (x1, y1, x2, y2) search zone around a bathroom label.
 func BathroomZoneBounds(highlight models.LabelHighlight, imgW, imgH, up, side, down int, expanded bool) (x1, y1, x2, y2 int) {
+	if highlight.Source == "stall_door" {
+		lx, ly, lw, lh := highlight.BBox[0], highlight.BBox[1], highlight.BBox[2], highlight.BBox[3]
+		pad := 24
+		return max(0, lx-pad), max(0, ly-pad), min(imgW, lx+lw+pad), min(imgH, ly+lh+pad)
+	}
 	if expanded {
 		up = int(float64(up) * 1.35)
 		side = int(float64(side) * 1.4)
@@ -260,6 +275,11 @@ func MarkerOnLabelRow(marker models.FixtureMarker, highlights []models.LabelHigh
 
 // ZoneBoundsForHighlight returns bathroom search bounds using room-type-specific margins.
 func ZoneBoundsForHighlight(h models.LabelHighlight, imgW, imgH int, expanded bool) (x1, y1, x2, y2 int) {
+	if h.Source == "stall_door" {
+		lx, ly, lw, lh := h.BBox[0], h.BBox[1], h.BBox[2], h.BBox[3]
+		pad := 24
+		return max(0, lx-pad), max(0, ly-pad), min(imgW, lx+lw+pad), min(imgH, ly+lh+pad)
+	}
 	up, side, down := 320, 220, 60
 	if strings.HasPrefix(h.RoomID, "A") {
 		up, side, down = 220, 200, 420

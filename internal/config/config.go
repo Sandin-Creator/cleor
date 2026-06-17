@@ -11,6 +11,7 @@ const (
 	DefaultReferenceDir    = "fixtures/reference"
 	DefaultGroundTruthPath = "fixtures/test2-ground-truth.png"
 	DefaultEnvFile         = ".env"
+	DefaultVisionProvider  = "none"
 	DefaultOpenRouterModel = "nvidia/nemotron-nano-12b-v2-vl:free"
 	DefaultOllamaModel     = "qwen2.5vl:7b"
 	DefaultOllamaHost      = "http://localhost:11434"
@@ -117,7 +118,41 @@ func DefaultVisionModel(provider string) string {
 		return DefaultOpenRouterModel
 	case "ollama":
 		return DefaultOllamaModel
+	case "none", "":
+		return ""
 	default:
 		return "gemini-2.5-flash"
 	}
+}
+
+// VisionProvider returns configured vision provider (default: none).
+func VisionProvider() string {
+	return EnvString("VISION_PROVIDER", DefaultVisionProvider)
+}
+
+// VisionRefineEnabled is true only when explicitly enabled with a real provider.
+func VisionRefineEnabled() bool {
+	if !EnvBool("VISION_REFINE", false) {
+		return false
+	}
+	return VisionProviderEnabled()
+}
+
+// GeminiOnlyEnabled is true only when explicitly enabled with a real provider.
+func GeminiOnlyEnabled() bool {
+	if !EnvBool("GEMINI_ONLY", false) {
+		return false
+	}
+	return VisionProviderEnabled()
+}
+
+// VisionProviderEnabled reports whether an external vision API may be called.
+func VisionProviderEnabled() bool {
+	p := strings.ToLower(strings.TrimSpace(VisionProvider()))
+	return p != "" && p != "none"
+}
+
+// VisionAPIEnabled reports whether any vision API path is active.
+func VisionAPIEnabled() bool {
+	return VisionRefineEnabled() || GeminiOnlyEnabled()
 }

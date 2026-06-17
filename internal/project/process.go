@@ -12,6 +12,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cleor/cleor/internal/cache"
+	"github.com/cleor/cleor/internal/config"
+	"github.com/cleor/cleor/internal/pdf"
 	"github.com/cleor/cleor/internal/review"
 	"github.com/cleor/cleor/pkg/models"
 	"gocv.io/x/gocv"
@@ -55,6 +58,9 @@ func (p *Processor) Run(id string, hadAnnotations bool) {
 		}
 	}()
 
+	config.LoadEnvFile(config.DefaultEnvFile)
+	totalStart := time.Now()
+
 	rec, err := p.mgr.Load(id)
 	if err != nil {
 		return
@@ -64,6 +70,8 @@ func (p *Processor) Run(id string, hadAnnotations bool) {
 	workDir := p.mgr.Path(id, "work")
 	outputDir := p.mgr.Path(id, "output")
 	roomsDir := p.mgr.Path(id, "rooms")
+	cacheDir := filepath.Join(workDir, "cache")
+	_ = os.MkdirAll(cacheDir, 0o755)
 
 	blueprintPath := p.mgr.Path(id, rec.BlueprintImage)
 	if blueprintPath == "" || rec.BlueprintImage == "" {
@@ -71,11 +79,14 @@ func (p *Processor) Run(id string, hadAnnotations bool) {
 		ext := strings.ToLower(filepath.Ext(orig))
 		if ext == ".pdf" {
 			step = p.setStep(id, models.ProcConvertingPDF, 0)
-			converted, err := convertPDF(orig, workDir, 300)
+			pdfStart := time.Now()
+			dpi := config.EnvInt("PDF_DPI", config.DefaultPDFDPI)
+			converted, cached, err := pdf.ConvertCached(orig, workDir, dpi)
 			if err != nil {
 				p.fail(id, err, step)
 				return
 			}
+			fmt.Fprintf(os.Stderr, "[project] PDF conversion: %v (cached=%v)\n", time.Since(pdfStart), cached)
 			blueprintPath = converted
 			cleanPath := filepath.Join(p.mgr.Path(id, "original"), "blueprint.png")
 			if err := copyFile(blueprintPath, cleanPath); err == nil {
@@ -97,15 +108,27 @@ func (p *Processor) Run(id string, hadAnnotations bool) {
 		step = p.setStep(id, models.ProcGeneratingAnnotations, 0)
 		annotationsPath = p.mgr.Path(id, rec.AnnotationsJSON)
 	} else {
-		step = p.setStep(id, models.ProcRunningOCR, 0)
-		step = p.setStep(id, models.ProcFindingLabels, 0)
-		step = p.setStep(id, models.ProcDetectingFixtures, 0)
-
-		if err := p.runAnnotate(blueprintPath, outputDir); err != nil {
-			p.fail(id, err, step)
-			return
-		}
 		annotationsPath = filepath.Join(outputDir, "annotations.json")
+		pipelineMeta := filepath.Join(workDir, "pipeline.meta")
+
+		if cache.IsValid(readPipelineMeta(pipelineMeta), blueprintPath) {
+			if _, err := os.Stat(annotationsPath); err == nil {
+				fmt.Fprintf(os.Stderr, "[project] annotation cache hit: %s\n", annotationsPath)
+			} else {
+				step = p.runAnnotateSteps(id, blueprintPath, outputDir, cacheDir)
+				if step == "" {
+					return
+				}
+				writePipelineMeta(pipelineMeta, blueprintPath)
+			}
+		} else {
+			step = p.runAnnotateSteps(id, blueprintPath, outputDir, cacheDir)
+			if step == "" {
+				return
+			}
+			writePipelineMeta(pipelineMeta, blueprintPath)
+		}
+
 		annotatedPath := filepath.Join(outputDir, "annotated_blueprint.png")
 		rec.AnnotationsJSON = "output/annotations.json"
 		rec.AnnotatedImage = "output/annotated_blueprint.png"
@@ -152,10 +175,40 @@ func (p *Processor) Run(id string, hadAnnotations bool) {
 	rec.ApprovedCount = 0
 	rec.Status = models.ProjectReviewRequired
 
+	cropStart := time.Now()
 	_ = generateRoomCrops(blueprintPath, meta, roomGeo, roomsDir)
+	fmt.Fprintf(os.Stderr, "[project] room crops: %v\n", time.Since(cropStart))
 
 	_ = p.mgr.Save(rec)
 	_ = p.mgr.SetProcessing(id, models.ProcComplete, "", 100)
+	fmt.Fprintf(os.Stderr, "[project] total processing: %v\n", time.Since(totalStart))
+}
+
+func (p *Processor) runAnnotateSteps(id, blueprintPath, outputDir, cacheDir string) string {
+	step := p.setStep(id, models.ProcRunningOCR, 0)
+	step = p.setStep(id, models.ProcFindingLabels, 0)
+	step = p.setStep(id, models.ProcDetectingFixtures, 0)
+	if err := p.runAnnotate(blueprintPath, outputDir, cacheDir); err != nil {
+		p.fail(id, err, step)
+		return ""
+	}
+	return step
+}
+
+func readPipelineMeta(path string) cache.Meta {
+	m, err := cache.ReadMeta(path)
+	if err != nil {
+		return cache.Meta{}
+	}
+	return m
+}
+
+func writePipelineMeta(path, blueprintPath string) {
+	m, err := cache.RefreshMeta(blueprintPath)
+	if err != nil {
+		return
+	}
+	_ = cache.WriteMeta(path, m)
 }
 
 func (p *Processor) runSegment(imagePath, outputDir string) error {
@@ -183,18 +236,27 @@ func (p *Processor) runSegment(imagePath, outputDir string) error {
 	return nil
 }
 
-func (p *Processor) runAnnotate(imagePath, outputDir string) error {
+func (p *Processor) runAnnotate(imagePath, outputDir, cacheDir string) error {
 	if _, err := os.Stat(p.annotateBin); err != nil {
 		return fmt.Errorf("cleor-annotate not found at %s — run: make build", p.annotateBin)
 	}
 	start := time.Now()
-	cmd := exec.Command(p.annotateBin, "-o", outputDir, imagePath)
+	args := []string{"-o", outputDir, "-cache-dir", cacheDir}
+	if config.GeminiOnlyEnabled() {
+		args = append(args, "-provider", config.VisionProvider(), "-gemini-only")
+	} else if config.VisionRefineEnabled() {
+		args = append(args, "-provider", config.VisionProvider(), "-vision-refine")
+	} else {
+		args = append(args, "-provider", "none")
+	}
+	args = append(args, imagePath)
+	cmd := exec.Command(p.annotateBin, args...)
 	cmd.Dir = p.repoRoot
 	cmd.Env = os.Environ()
 	out, err := cmd.CombinedOutput()
 	for _, line := range strings.Split(string(out), "\n") {
 		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "[annotate]") {
+		if strings.HasPrefix(line, "[annotate]") || strings.HasPrefix(line, "[ocr]") {
 			fmt.Fprintln(os.Stderr, line)
 		}
 	}
@@ -203,23 +265,6 @@ func (p *Processor) runAnnotate(imagePath, outputDir string) error {
 	}
 	fmt.Fprintf(os.Stderr, "[project] annotate subprocess: %v\n", time.Since(start))
 	return nil
-}
-
-func convertPDF(pdfPath, outDir string, dpi int) (string, error) {
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		return "", err
-	}
-	base := strings.TrimSuffix(filepath.Base(pdfPath), filepath.Ext(pdfPath))
-	outBase := filepath.Join(outDir, base)
-	cmd := exec.Command("pdftoppm", "-png", "-r", fmt.Sprintf("%d", dpi), pdfPath, outBase)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return "", fmt.Errorf("pdftoppm failed: %w: %s", err, string(out))
-	}
-	imagePath := outBase + "-1.png"
-	if _, err := os.Stat(imagePath); err != nil {
-		return "", fmt.Errorf("PDF conversion failed — expected %s", imagePath)
-	}
-	return imagePath, nil
 }
 
 func loadAnnotations(path string) (models.AnnotationMetadata, error) {

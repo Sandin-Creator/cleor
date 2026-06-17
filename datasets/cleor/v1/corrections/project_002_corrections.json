@@ -1,0 +1,128 @@
+{
+  "project_id": "project_002",
+  "exported_at": "2026-06-17T06:44:58Z",
+  "rooms": [
+    {
+      "room_id": "1017",
+      "bbox_changed": {
+        "from": [
+          1318,
+          1041,
+          150,
+          82
+        ],
+        "to": [
+          1188,
+          839,
+          424,
+          292
+        ]
+      },
+      "markers_added": [
+        {
+          "type": "toilet",
+          "x": 1477,
+          "y": 899
+        },
+        {
+          "type": "toilet",
+          "x": 1294,
+          "y": 1078
+        },
+        {
+          "type": "sink",
+          "x": 1343,
+          "y": 1102
+        },
+        {
+          "type": "sink",
+          "x": 1506,
+          "y": 1072
+        },
+        {
+          "type": "sink",
+          "x": 1489,
+          "y": 973
+        }
+      ],
+      "markers_removed": [
+        {
+          "type": "toilet",
+          "x": 1513,
+          "y": 937
+        },
+        {
+          "type": "toilet",
+          "x": 1157,
+          "y": 917
+        },
+        {
+          "type": "sink",
+          "x": 1479,
+          "y": 896
+        }
+      ]
+    },
+    {
+      "room_id": "1018",
+      "bbox_changed": {
+        "from": [
+          1611,
+          1038,
+          127,
+          79
+        ],
+        "to": [
+          1470,
+          755,
+          454,
+          383
+        ]
+      },
+      "markers_added": [
+        {
+          "type": "sink",
+          "x": 1798,
+          "y": 1061
+        },
+        {
+          "type": "toilet",
+          "x": 1533,
+          "y": 840
+        },
+        {
+          "type": "sink",
+          "x": 1754,
+          "y": 1010
+        },
+        {
+          "type": "toilet",
+          "x": 1542,
+          "y": 1012
+        }
+      ],
+      "markers_removed": [
+        {
+          "type": "toilet",
+          "x": 1804,
+          "y": 1048
+        },
+        {
+          "type": "sink",
+          "x": 1533,
+          "y": 840
+        },
+        {
+          "type": "sink",
+          "x": 1594,
+          "y": 876
+        },
+        {
+          "type": "sink",
+          "x": 1544,
+          "y": 1006
+        }
+      ]
+    }
+  ]
+}

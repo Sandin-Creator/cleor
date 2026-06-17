@@ -15,7 +15,7 @@ export CGO_ENABLED=1
 
 all: build
 
-build: $(BIN_DIR)/cleor-annotate $(BIN_DIR)/cleor-segment $(BIN_DIR)/cleor-count $(BIN_DIR)/cleor-validate $(BIN_DIR)/cleor-review
+build: $(BIN_DIR)/cleor-annotate $(BIN_DIR)/cleor-segment $(BIN_DIR)/cleor-count $(BIN_DIR)/cleor-validate $(BIN_DIR)/cleor-review $(BIN_DIR)/cleor-export-dataset
 
 $(BIN_DIR)/cleor-annotate: $(shell find cmd/cleor-annotate internal pkg -name '*.go' 2>/dev/null)
 	@mkdir -p $(BIN_DIR)
@@ -36,6 +36,10 @@ $(BIN_DIR)/cleor-validate: $(shell find cmd/cleor-validate -name '*.go' 2>/dev/n
 $(BIN_DIR)/cleor-review: $(shell find cmd/cleor-review internal/project pkg -name '*.go' 2>/dev/null)
 	@mkdir -p $(BIN_DIR)
 	$(GO) build -o $@ ./cmd/cleor-review/
+
+$(BIN_DIR)/cleor-export-dataset: $(shell find cmd/cleor-export-dataset internal/dataset internal/project pkg -name '*.go' 2>/dev/null)
+	@mkdir -p $(BIN_DIR)
+	$(GO) build -o $@ ./cmd/cleor-export-dataset/
 
 setup-opencv:
 	@echo "Building OpenCV $(GOCV_VER) for gocv (10–20 min)..."

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cleor — Koulutusdata</title>
+  <link rel="stylesheet" href="css/review.css" />
+  <link rel="stylesheet" href="css/training.css" />
+</head>
+<body class="training-page">
+  <header class="topbar">
+    <div class="topbar-zone topbar-left">
+      <div class="brand-logo" aria-label="Cleor">
+        <span class="brand-mark">C</span>
+        <span class="brand-text">Cleor</span>
+      </div>
+      <a href="index.html" class="btn btn-ghost btn-sm">← Tarkistuskeskus</a>
+    </div>
+    <div class="topbar-zone topbar-center">
+      <h1 class="training-page-title">Koulutusdata</h1>
+    </div>
+    <div class="topbar-zone topbar-actions">
+      <button type="button" id="btn-refresh-stats" class="btn btn-secondary btn-sm">Päivitä</button>
+    </div>
+  </header>
+
+  <main class="training-main">
+    <section class="training-readiness-card" id="readiness-card">
+      <div class="readiness-header">
+        <div>
+          <p class="training-kicker">Valmius tekoälykoulutukseen</p>
+          <h2 id="readiness-label">Ladataan...</h2>
+        </div>
+        <div class="readiness-badge" id="readiness-badge">—</div>
+      </div>
+      <div class="readiness-progress-wrap">
+        <div class="readiness-progress-track">
+          <div id="readiness-progress-fill" class="readiness-progress-fill"></div>
+        </div>
+        <div class="readiness-progress-meta">
+          <span id="readiness-current">0</span> / <span id="readiness-target">500</span> hyväksyttyä WC-huonetta
+          <span id="readiness-percent" class="readiness-percent">0%</span>
+        </div>
+      </div>
+      <p id="readiness-ready" class="readiness-ready-line">Valmis tekoälykoulutukseen: —</p>
+      <p class="training-version-line">Aktiivinen dataset-versio: <strong id="dataset-version">—</strong></p>
+    </section>
+
+    <div class="training-grid">
+      <section class="training-card">
+        <h3>Huoneet</h3>
+        <dl class="training-stats-list">
+          <div><dt>Hyväksytyt WC-huoneet</dt><dd id="stat-approved">—</dd></div>
+          <div><dt>Hylätyt väärät WC-huoneet</dt><dd id="stat-rejected">—</dd></div>
+          <div><dt>Viety hyväksyttyjä (dataset)</dt><dd id="stat-exported-approved">—</dd></div>
+          <div><dt>Viety hylättyjä (dataset)</dt><dd id="stat-exported-rejected">—</dd></div>
+          <div><dt>Piirustuksia</dt><dd id="stat-blueprints">—</dd></div>
+        </dl>
+      </section>
+
+      <section class="training-card">
+        <h3>Kalusteet (hyväksytyt)</h3>
+        <dl class="training-stats-list">
+          <div><dt>WC (toilet)</dt><dd id="stat-toilet">—</dd></div>
+          <div><dt>Allas (sink)</dt><dd id="stat-sink">—</dd></div>
+          <div><dt>Urinaali</dt><dd id="stat-urinal">—</dd></div>
+        </dl>
+      </section>
+
+      <section class="training-card">
+        <h3>Review-aktiviteetti</h3>
+        <dl class="training-stats-list">
+          <div><dt>Tarkistettu tänään</dt><dd id="stat-today">—</dd></div>
+          <div><dt>Tarkistettu tällä viikolla</dt><dd id="stat-week">—</dd></div>
+          <div><dt>Keskim. korjauksia / huone</dt><dd id="stat-avg-corrections">—</dd></div>
+          <div><dt>Tunnistustarkkuus (arvio)</dt><dd id="stat-accuracy">—</dd></div>
+        </dl>
+      </section>
+
+      <section class="training-card training-card-wide">
+        <h3>Yleisimmät huonetyypit</h3>
+        <ul id="room-type-list" class="room-type-list">
+          <li class="muted">Ladataan...</li>
+        </ul>
+      </section>
+
+      <section class="training-card training-card-wide">
+        <h3>Dataset-versiot</h3>
+        <ul id="version-list" class="version-list">
+          <li class="muted">Ladataan...</li>
+        </ul>
+        <p class="training-hint">Vie koulutusdata tarkistuskeskuksesta (Vie koulutusdata) tai: <code>bin/cleor-export-dataset -all</code></p>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="js/training.js?v=2"></script>
+</body>
+</html>

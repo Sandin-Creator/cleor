@@ -136,4 +136,5 @@ type AnnotateOptions struct {
 	VisionProvider      string
 	VisionRefine        bool
 	OllamaHost          string
+	CacheDir            string
 }

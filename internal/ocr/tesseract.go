@@ -2,6 +2,7 @@ package ocr
 
 import (
 	"encoding/csv"
+	"encoding/json"
 	"fmt"
 	"image"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"github.com/cleor/cleor/internal/cache"
 	"github.com/cleor/cleor/pkg/models"
 	"gocv.io/x/gocv"
 )
@@ -18,6 +20,29 @@ const tileOverlap = 400
 
 // RunTSV runs Tesseract at native + optional 2x upscale (Finnish + English).
 func RunTSV(imagePath string) ([]models.OcrWord, error) {
+	return RunTSVCached(imagePath, "")
+}
+
+// RunTSVCached runs OCR with optional project-scoped cache directory.
+func RunTSVCached(imagePath, cacheDir string) ([]models.OcrWord, error) {
+	if cacheDir != "" {
+		if words, ok, err := loadOCRCache(cacheDir, imagePath); err == nil && ok {
+			fmt.Fprintf(os.Stderr, "[ocr] cache hit: %d words\n", len(words))
+			return words, nil
+		}
+	}
+
+	words, err := runTSVUncached(imagePath)
+	if err != nil {
+		return nil, err
+	}
+	if cacheDir != "" {
+		_ = saveOCRCache(cacheDir, imagePath, words)
+	}
+	return words, nil
+}
+
+func runTSVUncached(imagePath string) ([]models.OcrWord, error) {
 	if err := os.MkdirAll("tmp", 0o755); err != nil {
 		return nil, err
 	}
@@ -199,4 +224,43 @@ func abs(x int) int {
 		return -x
 	}
 	return x
+}
+
+func loadOCRCache(cacheDir, imagePath string) ([]models.OcrWord, bool, error) {
+	metaPath := filepath.Join(cacheDir, "ocr.meta")
+	wordsPath := filepath.Join(cacheDir, "ocr_words.json")
+	meta, err := cache.ReadMeta(metaPath)
+	if err != nil {
+		return nil, false, nil
+	}
+	if !cache.IsValid(meta, imagePath) {
+		return nil, false, nil
+	}
+	data, err := os.ReadFile(wordsPath)
+	if err != nil {
+		return nil, false, nil
+	}
+	var words []models.OcrWord
+	if err := json.Unmarshal(data, &words); err != nil {
+		return nil, false, err
+	}
+	return words, true, nil
+}
+
+func saveOCRCache(cacheDir, imagePath string, words []models.OcrWord) error {
+	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+		return err
+	}
+	m, err := cache.RefreshMeta(imagePath)
+	if err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(words, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(cacheDir, "ocr_words.json"), data, 0o644); err != nil {
+		return err
+	}
+	return cache.WriteMeta(filepath.Join(cacheDir, "ocr.meta"), m)
 }

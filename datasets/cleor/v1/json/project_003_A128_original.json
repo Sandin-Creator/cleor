@@ -1,0 +1,44 @@
+{
+  "project_id": "project_003",
+  "source_blueprint": "original/blueprint.png",
+  "room_id": "A128",
+  "room_label": "WC A128",
+  "room_type": "WC",
+  "detection_source": "Room detection + fixture counting",
+  "review_status": "yellow",
+  "bbox_full": [
+    3832,
+    5733,
+    69,
+    40
+  ],
+  "markers": [
+    {
+      "type": "toilet",
+      "x_full": 3723,
+      "y_full": 6377,
+      "confidence": 0.5195407271385193,
+      "source": "ai"
+    },
+    {
+      "type": "sink",
+      "x_full": 3837,
+      "y_full": 6095,
+      "confidence": 0.6143333333333334,
+      "source": "ai"
+    }
+  ],
+  "counts": {
+    "toilet": 1,
+    "sink": 1,
+    "urinal": 0
+  },
+  "confidence": {
+    "room": 0.667,
+    "boundary": 0.5669500000000001,
+    "fixtures": 0.5669370302359263,
+    "ocr": 0.667,
+    "overall": 0.6169717575589817
+  },
+  "exported_at": "2026-06-17T06:59:32Z"
+}

@@ -18,6 +18,7 @@ import {
 } from './markers.js';
 import {
   isDuplicateUnpairedLabel,
+  isKnownRoomCode,
   isValidImportRoomId,
   logSkippedBathroomLabel,
   nextUnidentifiedRoomId,
@@ -65,10 +66,8 @@ export function importFromAnnotations(annotations, projectName, blueprintName) {
     }
     const bbox = ensureRoomBBox(h.bbox);
     const roomFixtures = fixturesForRoom(annotations, resolvedRid, polygon);
-    const markers = generateMarkersForRoom(resolvedRid, roomFixtures, aiCounts, bbox, polygon);
-
     const label = (h.label || '').trim() || 'WC';
-    const { skip, reason } = shouldSkipBathroomLabel(h, resolvedRid, geom, markers);
+    const { skip, reason } = shouldSkipBathroomLabel(h, resolvedRid, geom, roomFixtures);
     if (skip) {
       logSkippedBathroomLabel(label, reason);
       continue;
@@ -90,10 +89,12 @@ export function importFromAnnotations(annotations, projectName, blueprintName) {
     }
     seen.add(rid);
 
+    const markers = generateMarkersForRoom(resolvedRid, roomFixtures, aiCounts, bbox, polygon);
+
     const labelPos = roomLabelPos({ bbox, label_x: h.label_x, label_y: h.label_y });
 
     const labelConf = h.confidence ?? 0.7;
-    let reviewStatus = (h.source === 'stall_inferred' || h.source === 'label_only' || !isValidImportRoomId(resolvedRid) || resolvedRid.startsWith('WC-U'))
+    let reviewStatus = (h.source === 'stall_inferred' || h.source === 'label_only' || !isKnownRoomCode(resolvedRid))
       ? 'yellow'
       : reviewStatusFromCounts(labelConf, aiCounts);
     const fixtureConf = fixtureConfidenceFromMarkers(markers, labelConf);
@@ -168,17 +169,71 @@ function formatSource(src) {
 export function projectProgress(project) {
   const total = project.rooms.length;
   const approved = project.rooms.filter((r) => r.approval.approved).length;
+  const rejected = project.rooms.filter((r) => isRoomRejected(r)).length;
+  const reviewed = approved + rejected;
   return {
     total,
     approved,
-    remaining: total - approved,
-    percent: total ? Math.round((approved / total) * 100) : 0,
+    rejected,
+    reviewed,
+    remaining: total - reviewed,
+    percent: total ? Math.round((reviewed / total) * 100) : 0,
   };
+}
+
+export function isRoomReviewed(room) {
+  return isRoomLocked(room) || isRoomRejected(room);
+}
+
+export function isProjectReviewComplete(project) {
+  const p = projectProgress(project);
+  return p.total > 0 && p.reviewed === p.total;
 }
 
 export function allRoomsApproved(project) {
   const p = projectProgress(project);
   return p.total > 0 && p.approved === p.total;
+}
+
+/** @typedef {{ exported?: boolean, exported_at?: string, dataset_version?: string, training_prompt_shown?: boolean }} TrainingExportMeta */
+
+export function ensureTrainingMeta(project) {
+  if (!project.meta) project.meta = {};
+  if (!project.meta.training_export) {
+    project.meta.training_export = {
+      exported: false,
+      training_prompt_shown: false,
+    };
+  }
+  return project.meta.training_export;
+}
+
+export function markTrainingExported(project, { version, exportedAt } = {}) {
+  const te = ensureTrainingMeta(project);
+  te.exported = true;
+  te.exported_at = exportedAt || new Date().toISOString();
+  te.dataset_version = version || te.dataset_version || 'v1';
+  te.training_prompt_shown = true;
+}
+
+export function markTrainingPromptShown(project) {
+  ensureTrainingMeta(project).training_prompt_shown = true;
+}
+
+export function trainingExportStatusText(project) {
+  ensureTrainingMeta(project);
+  const te = project.meta.training_export;
+  if (!te.exported) return 'Ei viety';
+  const version = te.dataset_version || 'v1';
+  if (te.exported_at) {
+    const d = new Date(te.exported_at);
+    const date = d.toLocaleString('fi-FI', {
+      day: 'numeric', month: 'numeric', year: 'numeric',
+      hour: '2-digit', minute: '2-digit',
+    });
+    return `Viety dataset ${version} (${date})`;
+  }
+  return `Viety dataset ${version}`;
 }
 
 /** @param {import('./store.js').Project} project */
@@ -248,8 +303,7 @@ export function projectSalesStats(project) {
 }
 
 export function syncProjectStatus(project) {
-  const p = projectProgress(project);
-  project.meta.status = p.total > 0 && p.approved === p.total ? 'approved' : 'review_required';
+  project.meta.status = isProjectReviewComplete(project) ? 'approved' : 'review_required';
 }
 
 export function updateRoomCounts(room) {
@@ -258,6 +312,10 @@ export function updateRoomCounts(room) {
 
 export function isRoomLocked(room) {
   return !!room?.approval?.approved;
+}
+
+export function isRoomRejected(room) {
+  return !!room?.approval?.rejected;
 }
 
 /** User-facing shape color on blueprint — approval overrides AI confidence. */
@@ -273,6 +331,9 @@ export function roomListStatus(room) {
   if (isRoomLocked(room)) {
     return { dotClass: 'approved', showCheck: true };
   }
+  if (isRoomRejected(room)) {
+    return { dotClass: 'red', showCheck: true };
+  }
   if (room.reopened) {
     return { dotClass: 'reopened', showCheck: false };
   }
@@ -287,14 +348,14 @@ export function aiStatusLabel(status) {
 
 /** @param {import('./store.js').Room} room */
 export function reopenRoom(room) {
-  room.approval = { approved: false };
+  room.approval = { approved: false, rejected: false };
   room.approval_modified = true;
   room.reopened = true;
 }
 
 /** @param {import('./store.js').Room} room */
-export function rejectRoom(room) {
-  room.approval = { approved: false };
+export function rejectRoom(room, reason = 'false_bathroom') {
+  room.approval = { approved: false, rejected: true, reject_reason: reason };
   room.approval_modified = false;
   room.reopened = false;
   room.review_status = 'red';
@@ -606,7 +667,7 @@ function normalizePolygon(poly) {
 
 /** @param {import('./store.js').Project} project */
 export function firstUnapprovedRoom(project) {
-  return project.rooms.find((r) => !r.approval.approved) ?? null;
+  return project.rooms.find((r) => !isRoomReviewed(r)) ?? null;
 }
 
 /** @param {import('./store.js').Project} project */
@@ -614,10 +675,10 @@ export function nextUnapprovedRoom(project, afterRoomId) {
   const rooms = project.rooms;
   const start = afterRoomId ? rooms.findIndex((r) => r.room_id === afterRoomId) + 1 : 0;
   for (let i = start; i < rooms.length; i++) {
-    if (!rooms[i].approval.approved) return rooms[i];
+    if (!isRoomReviewed(rooms[i])) return rooms[i];
   }
   for (let i = 0; i < start - 1; i++) {
-    if (!rooms[i].approval.approved) return rooms[i];
+    if (!isRoomReviewed(rooms[i])) return rooms[i];
   }
   return null;
 }

@@ -1,0 +1,138 @@
+{
+  "dataset_version": "v1",
+  "created_at": "2026-06-17T06:36:49Z",
+  "updated_at": "2026-06-17T06:59:32Z",
+  "project_count": 3,
+  "room_count": 8,
+  "approved_room_count": 7,
+  "rejected_room_count": 1,
+  "fixture_counts": {
+    "sink": 11,
+    "toilet": 10,
+    "urinal": 3
+  },
+  "samples": [
+    {
+      "id": "project_001_M",
+      "project_id": "project_001",
+      "room_id": "M",
+      "kind": "approved",
+      "image": "images/rooms/project_001_M.png",
+      "labels_original": "json/project_001_M_original.json",
+      "labels_approved": "json/project_001_M_approved.json",
+      "labels_yolo": "labels/yolo/project_001_M.txt",
+      "fixture_counts": {
+        "sink": 1,
+        "toilet": 1,
+        "urinal": 2
+      },
+      "exported_at": "2026-06-17T06:36:49Z"
+    },
+    {
+      "id": "project_001_N",
+      "project_id": "project_001",
+      "room_id": "N",
+      "kind": "approved",
+      "image": "images/rooms/project_001_N.png",
+      "labels_original": "json/project_001_N_original.json",
+      "labels_approved": "json/project_001_N_approved.json",
+      "labels_yolo": "labels/yolo/project_001_N.txt",
+      "fixture_counts": {
+        "sink": 1,
+        "toilet": 2,
+        "urinal": 0
+      },
+      "exported_at": "2026-06-17T06:36:49Z"
+    },
+    {
+      "id": "project_002_1017",
+      "project_id": "project_002",
+      "room_id": "1017",
+      "kind": "approved",
+      "image": "images/rooms/project_002_1017.png",
+      "labels_original": "json/project_002_1017_original.json",
+      "labels_approved": "json/project_002_1017_approved.json",
+      "labels_yolo": "labels/yolo/project_002_1017.txt",
+      "fixture_counts": {
+        "sink": 3,
+        "toilet": 2,
+        "urinal": 0
+      },
+      "exported_at": "2026-06-17T06:44:58Z"
+    },
+    {
+      "id": "project_002_1018",
+      "project_id": "project_002",
+      "room_id": "1018",
+      "kind": "approved",
+      "image": "images/rooms/project_002_1018.png",
+      "labels_original": "json/project_002_1018_original.json",
+      "labels_approved": "json/project_002_1018_approved.json",
+      "labels_yolo": "labels/yolo/project_002_1018.txt",
+      "fixture_counts": {
+        "sink": 2,
+        "toilet": 2,
+        "urinal": 1
+      },
+      "exported_at": "2026-06-17T06:44:58Z"
+    },
+    {
+      "id": "project_003_A128",
+      "project_id": "project_003",
+      "room_id": "A128",
+      "kind": "approved",
+      "image": "images/rooms/project_003_A128.png",
+      "labels_original": "json/project_003_A128_original.json",
+      "labels_approved": "json/project_003_A128_approved.json",
+      "labels_yolo": "labels/yolo/project_003_A128.txt",
+      "fixture_counts": {
+        "sink": 1,
+        "toilet": 1,
+        "urinal": 0
+      },
+      "exported_at": "2026-06-17T06:59:32Z"
+    },
+    {
+      "id": "project_003_A129",
+      "project_id": "project_003",
+      "room_id": "A129",
+      "kind": "approved",
+      "image": "images/rooms/project_003_A129.png",
+      "labels_original": "json/project_003_A129_original.json",
+      "labels_approved": "json/project_003_A129_approved.json",
+      "labels_yolo": "labels/yolo/project_003_A129.txt",
+      "fixture_counts": {
+        "sink": 1,
+        "toilet": 1,
+        "urinal": 0
+      },
+      "exported_at": "2026-06-17T06:59:32Z"
+    },
+    {
+      "id": "project_003_WC-U2",
+      "project_id": "project_003",
+      "room_id": "WC-U2",
+      "kind": "approved",
+      "image": "images/rooms/project_003_WC-U2.png",
+      "labels_original": "json/project_003_WC-U2_original.json",
+      "labels_approved": "json/project_003_WC-U2_approved.json",
+      "labels_yolo": "labels/yolo/project_003_WC-U2.txt",
+      "fixture_counts": {
+        "sink": 2,
+        "toilet": 1,
+        "urinal": 0
+      },
+      "exported_at": "2026-06-17T06:59:32Z"
+    },
+    {
+      "id": "project_003_WC-U1",
+      "project_id": "project_003",
+      "room_id": "WC-U1",
+      "kind": "rejected",
+      "image": "images/rooms/project_003_WC-U1.png",
+      "labels_original": "json/project_003_WC-U1_original.json",
+      "labels_rejected": "json/project_003_WC-U1_rejected.json",
+      "exported_at": "2026-06-17T06:59:32Z"
+    }
+  ]
+}

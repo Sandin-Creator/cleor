@@ -330,7 +330,9 @@ func DetectFixturesPerRoom(gray gocv.Mat, highlights []models.LabelHighlight, re
 		}
 
 		up, side, down := 400, 300, 100
-		if strings.HasPrefix(roomID, "A") {
+		if h.Source == "stall_door" || strings.HasPrefix(roomID, "WC-U") {
+			up, side, down = 40, 40, 40
+		} else if strings.HasPrefix(roomID, "A") {
 			up, side, down = 220, 200, 420
 		}
 		roi, ox, oy := ExtractLabelROI(gray, h, up, side, down)
@@ -338,11 +340,16 @@ func DetectFixturesPerRoom(gray gocv.Mat, highlights []models.LabelHighlight, re
 			roi.Close()
 			continue
 		}
-		MaskLabelBoxesInROI(&roi, []models.LabelHighlight{h}, ox, oy, 14)
+		if h.Source != "stall_door" {
+			MaskLabelBoxesInROI(&roi, []models.LabelHighlight{h}, ox, oy, 14)
+		}
 
 		caps := LetterRoomCaps[roomID]
 		if caps == nil && strings.HasPrefix(roomID, "A") {
 			caps = ASeriesRoomCaps
+		}
+		if caps == nil && (h.Source == "stall_door" || strings.HasPrefix(roomID, "WC-U")) {
+			caps = map[string]int{models.FixtureToilet: 1, models.FixtureSink: 1, models.FixtureUrinal: 0}
 		}
 		if caps == nil {
 			caps = map[string]int{models.FixtureToilet: 2, models.FixtureSink: 1, models.FixtureUrinal: 2}
@@ -376,20 +383,24 @@ func DetectFixturesPerRoom(gray gocv.Mat, highlights []models.LabelHighlight, re
 		}
 
 		if caps[models.FixtureToilet] > 0 && len(toiletRefs) > 0 {
+			toiletThresh := 0.40
+			if h.Source == "stall_door" {
+				toiletThresh = 0.34
+			}
 			for _, m := range MatchReferencesInROI(fixtureROI, ox, fixtureOy, toiletRefs, WithMatchThresholds(map[string]float64{
-				models.FixtureToilet: 0.40,
+				models.FixtureToilet: toiletThresh,
 			})) {
 				rawByType[models.FixtureToilet] = append(rawByType[models.FixtureToilet], PointScore{m.X, m.Y, m.Confidence})
 			}
 			rawByType[models.FixtureToilet] = append(rawByType[models.FixtureToilet],
-				rotatedPeaksInROI(fixtureROI, ox, fixtureOy, references, models.FixtureToilet, 0.40)...)
+				rotatedPeaksInROI(fixtureROI, ox, fixtureOy, references, models.FixtureToilet, toiletThresh)...)
 		}
 
 		if caps[models.FixtureSink] > 0 && roomID != "N" {
 			if len(sinkRefs) > 0 {
 				sinkThresh := 0.52
-				if strings.HasPrefix(roomID, "A") {
-					sinkThresh = 0.36
+				if strings.HasPrefix(roomID, "A") || h.Source == "stall_door" {
+					sinkThresh = 0.34
 				}
 				for _, m := range MatchReferencesInROI(fixtureROI, ox, fixtureOy, sinkRefs, WithMatchThresholds(map[string]float64{
 					models.FixtureSink: sinkThresh,
@@ -482,6 +493,10 @@ func DetectFixturesPerRoom(gray gocv.Mat, highlights []models.LabelHighlight, re
 		}
 
 		minSep := map[string]float64{models.FixtureToilet: 38, models.FixtureSink: 22, models.FixtureUrinal: 28}
+		if h.Source == "stall_door" {
+			minSep[models.FixtureToilet] = 28
+			minSep[models.FixtureSink] = 18
+		}
 		if roomID == "N" {
 			minSep[models.FixtureToilet] = 28
 		}
@@ -926,6 +941,52 @@ func DetectRotatedFixturesInROIs(gray gocv.Mat, highlights []models.LabelHighlig
 	return markers
 }
 
+func stallDoorHighlightsFrom(highlights []models.LabelHighlight) []models.LabelHighlight {
+	out := make([]models.LabelHighlight, 0)
+	for _, h := range highlights {
+		if h.Source == "stall_door" {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+func harvestTemplateFixturesForStalls(gray gocv.Mat, references []FixtureRef, stalls []models.LabelHighlight, imgW, imgH int) []models.FixtureMarker {
+	if len(stalls) == 0 || len(references) == 0 {
+		return nil
+	}
+	global := DetectFixturesTemplate(gray, references, imgW, imgH)
+	caps := map[string]int{models.FixtureToilet: 1, models.FixtureSink: 1}
+	roomCounts := map[string]map[string]int{}
+	var out []models.FixtureMarker
+
+	for _, m := range global {
+		if m.Type != models.FixtureToilet && m.Type != models.FixtureSink {
+			continue
+		}
+		for _, h := range stalls {
+			x1, y1, x2, y2 := ZoneBoundsForHighlight(h, imgW, imgH, false)
+			if m.X < x1 || m.X > x2 || m.Y < y1 || m.Y > y2 {
+				continue
+			}
+			counts := roomCounts[h.RoomID]
+			if counts == nil {
+				counts = map[string]int{}
+				roomCounts[h.RoomID] = counts
+			}
+			if counts[m.Type] >= caps[m.Type] {
+				break
+			}
+			m.Location = "inside_bathroom"
+			m.RoomID = h.RoomID
+			out = append(out, m)
+			counts[m.Type]++
+			break
+		}
+	}
+	return out
+}
+
 // TemplatePipeline runs template-mode fixture detection (non-gemini path).
 func TemplatePipeline(
 	gray gocv.Mat,
@@ -934,11 +995,22 @@ func TemplatePipeline(
 	imgW, imgH int,
 ) ([]models.FixtureMarker, []models.AuditNote) {
 	detectionHighlights := FixtureDetectionHighlights(highlights)
+	stallDoorHighlights := stallDoorHighlightsFrom(highlights)
+	auditHighlights := detectionHighlights
+	if len(stallDoorHighlights) > 0 {
+		auditHighlights = append(append([]models.LabelHighlight{}, detectionHighlights...), stallDoorHighlights...)
+	}
 	largePlan := IsLargePlan(imgW, imgH)
 
 	var localRaw []models.FixtureMarker
 	if largePlan && UsesASeriesRooms(detectionHighlights) {
 		localRaw = DetectFixturesPerRoom(gray, detectionHighlights, references, imgW, imgH)
+		if len(stallDoorHighlights) > 0 {
+			stallRaw := DetectFixturesPerRoom(gray, stallDoorHighlights, references, imgW, imgH)
+			stallOpenCV := DetectFixturesOpenCVNearLabels(gray, stallDoorHighlights)
+			stallGlobal := harvestTemplateFixturesForStalls(gray, references, stallDoorHighlights, imgW, imgH)
+			localRaw = MergeFixtureDetections([][]models.FixtureMarker{localRaw, stallRaw, stallOpenCV, stallGlobal}, imgW, imgH)
+		}
 	} else if largePlan {
 		templateMarkers := DetectFixturesTemplate(gray, references, imgW, imgH)
 		opencvMarkers := DetectFixturesOpenCVNearLabels(gray, detectionHighlights)
@@ -961,7 +1033,7 @@ func TemplatePipeline(
 		localRaw = MergeFixtureDetections([][]models.FixtureMarker{templateCluster, templateROI, opencvMarkers}, imgW, imgH)
 	}
 
-	localRaw = RefineFixtureMarkers(gray, localRaw, references, detectionHighlights)
+	localRaw = RefineFixtureMarkers(gray, localRaw, references, auditHighlights)
 	localRaw = MergeFixtureDetections([][]models.FixtureMarker{localRaw}, imgW, imgH)
 
 	rawToilets, rawSinks, rawUrinals := 0, 0, 0
@@ -978,11 +1050,11 @@ func TemplatePipeline(
 	fmt.Fprintf(os.Stderr, "[DEBUG] Detected fixtures before filtering: toilets=%d sinks=%d urinals=%d (total=%d)\n",
 		rawToilets, rawSinks, rawUrinals, len(localRaw))
 
-	fixtures, auditNotes := AuditFixtureMarkers(gray, localRaw, references, detectionHighlights, imgW, imgH)
+	fixtures, auditNotes := AuditFixtureMarkers(gray, localRaw, references, auditHighlights, imgW, imgH)
 	if !UsesLetterRooms(highlights) {
 		fixtures = MergeFixtureDetections([][]models.FixtureMarker{fixtures}, imgW, imgH)
 	}
-	fixtures = SanitizeFixtures(fixtures, detectionHighlights, imgW, imgH, largePlan, SanitizeOptions{})
+	fixtures = SanitizeFixtures(fixtures, auditHighlights, imgW, imgH, largePlan, SanitizeOptions{})
 
 	finalToilets, finalSinks, finalUrinals := 0, 0, 0
 	for _, m := range fixtures {

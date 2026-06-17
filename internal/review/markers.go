@@ -155,24 +155,6 @@ func GenerateMarkersForRoom(roomID string, roomFixtures []models.FixtureMarker, 
 				RoomID:     roomID,
 			})
 		}
-
-		placed := map[string]int{
-			models.FixtureToilet: 0,
-			models.FixtureSink:   0,
-			models.FixtureUrinal: 0,
-		}
-		for _, m := range markers {
-			placed[m.Type]++
-		}
-		deficits := models.ReviewRoomCounts{
-			Toilet: maxInt(0, counts.Toilet-placed[models.FixtureToilet]),
-			Sink:   maxInt(0, counts.Sink-placed[models.FixtureSink]),
-			Urinal: maxInt(0, counts.Urinal-placed[models.FixtureUrinal]),
-		}
-		deficitTotal := deficits.Toilet + deficits.Sink + deficits.Urinal
-		if deficitTotal > 0 {
-			markers = append(markers, GenerateMarkersFromCounts(roomID, deficits, bbox, polygon)...)
-		}
 		return markers
 	}
 

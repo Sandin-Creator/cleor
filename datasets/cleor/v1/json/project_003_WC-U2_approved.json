@@ -1,0 +1,54 @@
+{
+  "project_id": "project_003",
+  "source_blueprint": "original/blueprint.png",
+  "room_id": "WC-U2",
+  "room_label": "WC WC-U2",
+  "room_type": "WC",
+  "bbox_full": [
+    4430,
+    4003,
+    579,
+    306
+  ],
+  "crop_bbox": [
+    4390,
+    3963,
+    659,
+    386
+  ],
+  "markers": [
+    {
+      "type": "toilet",
+      "x": 188,
+      "y": 193,
+      "x_full": 4578,
+      "y_full": 4156,
+      "confidence": 0.6133562326431274,
+      "source": "human_approved"
+    },
+    {
+      "type": "sink",
+      "x": 469,
+      "y": 284,
+      "x_full": 4859,
+      "y_full": 4247,
+      "source": "human_approved"
+    },
+    {
+      "type": "sink",
+      "x": 301,
+      "y": 294,
+      "x_full": 4691,
+      "y_full": 4257,
+      "source": "human_approved"
+    }
+  ],
+  "final_counts": {
+    "toilet": 1,
+    "sink": 2,
+    "urinal": 0
+  },
+  "approved_by": "Christian",
+  "approved_at": "2026-06-17T06:59:24Z",
+  "exported_at": "2026-06-17T06:59:32Z"
+}

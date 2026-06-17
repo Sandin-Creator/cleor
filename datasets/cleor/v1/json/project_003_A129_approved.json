@@ -1,0 +1,47 @@
+{
+  "project_id": "project_003",
+  "source_blueprint": "original/blueprint.png",
+  "room_id": "A129",
+  "room_label": "WC A129",
+  "room_type": "WC",
+  "bbox_full": [
+    3781,
+    5633,
+    302,
+    422
+  ],
+  "crop_bbox": [
+    3741,
+    5593,
+    382,
+    502
+  ],
+  "markers": [
+    {
+      "type": "toilet",
+      "x": 202,
+      "y": 349,
+      "x_full": 3943,
+      "y_full": 5942,
+      "confidence": 0.5195373892784119,
+      "source": "human_approved"
+    },
+    {
+      "type": "sink",
+      "x": 203,
+      "y": 96,
+      "x_full": 3944,
+      "y_full": 5689,
+      "confidence": 0.5803333333333334,
+      "source": "human_approved"
+    }
+  ],
+  "final_counts": {
+    "toilet": 1,
+    "sink": 1,
+    "urinal": 0
+  },
+  "approved_by": "Christian",
+  "approved_at": "2026-06-17T06:57:51Z",
+  "exported_at": "2026-06-17T06:59:32Z"
+}

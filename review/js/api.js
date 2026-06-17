@@ -65,6 +65,14 @@ export function retryProject(id) {
   return request(`/projects/${id}/retry`, { method: 'POST' });
 }
 
+export function exportTrainingDataset(id) {
+  return request(`/projects/${id}/export-dataset`, { method: 'POST' });
+}
+
+export function getTrainingStats() {
+  return request('/training/stats');
+}
+
 export function blueprintURL(projectId, relPath) {
   return `${API}/projects/${projectId}/files/${relPath}`;
 }

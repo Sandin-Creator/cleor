@@ -217,7 +217,7 @@ func unclaimedFixturesNearLabel(h models.LabelHighlight, meta models.AnnotationM
 			rid = strings.ToUpper(strings.TrimSpace(f.AreaID))
 		}
 		// Fixture already tied to a known room code — not evidence for a new unidentified WC.
-		if IsValidImportRoomID(rid) {
+		if IsKnownRoomCode(rid) {
 			continue
 		}
 		if claimedValid[rid] {
@@ -304,7 +304,7 @@ func findUnassignedFixtureClusters(meta models.AnnotationMetadata, covered map[s
 		if rid == "" {
 			rid = strings.ToUpper(strings.TrimSpace(f.AreaID))
 		}
-		if IsValidImportRoomID(rid) && covered[rid] {
+		if IsKnownRoomCode(rid) && covered[rid] {
 			continue
 		}
 		unassigned = append(unassigned, f)

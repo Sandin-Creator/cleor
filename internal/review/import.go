@@ -67,9 +67,12 @@ func FromAnnotations(meta models.AnnotationMetadata, projectName, blueprintPath 
 			label = "WC"
 		}
 
-		tentativeMarkers := len(markerFixtures) > 0
-		if skip, reason := ShouldSkipBathroomLabel(h, resolvedRID, geom, boolMarkers(tentativeMarkers), nearbyFixtures); skip {
+		if skip, reason := ShouldSkipBathroomLabel(h, resolvedRID, geom, markerFixtures); skip {
 			logSkippedBathroomLabel(label, reason)
+			continue
+		}
+		if len(markerFixtures) == 0 && (h.Source == "label_only" || h.Source == "stall_inferred") {
+			logSkippedBathroomLabel(label, "no fixtures")
 			continue
 		}
 		if IsDuplicateUnpairedLabel(h, resolvedRID, accepted) {
@@ -114,7 +117,7 @@ func FromAnnotations(meta models.AnnotationMetadata, projectName, blueprintPath 
 		}
 
 		status := reviewStatusFromCounts(h.Confidence, aiCounts)
-		if h.Source == "stall_inferred" || h.Source == "label_only" || !IsValidImportRoomID(resolvedRID) {
+		if h.Source == "stall_inferred" || h.Source == "label_only" || h.Source == "stall_door" || !IsValidImportRoomID(resolvedRID) {
 			status = models.ReviewYellow
 		}
 		if markerNeedsReview {

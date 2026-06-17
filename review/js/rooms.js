@@ -9,10 +9,18 @@ const LETTER_IN_LABEL = /^WC[\s/\-]+([NM])$/i;
 
 const GENERIC_BATHROOM_LABELS = new Set(['WC', 'KPH', 'KYLPYHUONE', 'PESUHUONE', 'WE']);
 
-export function isValidImportRoomId(rid) {
+export function isKnownRoomCode(rid) {
   const id = (rid || '').trim().toUpperCase();
   if (!id || id === 'WC') return false;
-  return id.startsWith('WC-U') || NUMBERED_ROOM_ID.test(id) || ALPHA_ROOM_ID.test(id) || LETTER_ROOM_ID.test(id);
+  return NUMBERED_ROOM_ID.test(id) || ALPHA_ROOM_ID.test(id) || LETTER_ROOM_ID.test(id);
+}
+
+export function isUnidentifiedRoomId(rid) {
+  return (rid || '').trim().toUpperCase().startsWith('WC-U');
+}
+
+export function isValidImportRoomId(rid) {
+  return isKnownRoomCode(rid) || isUnidentifiedRoomId(rid);
 }
 
 export function isGenericBathroomLabel(label) {
@@ -48,23 +56,34 @@ function highlightCenter(h) {
   return { x: h.bbox[0] + h.bbox[2] / 2, y: h.bbox[1] + h.bbox[3] / 2 };
 }
 
-export function shouldSkipBathroomLabel(h, rid, geom, markers) {
-  if (isValidImportRoomId(rid)) return { skip: false, reason: '' };
+export function shouldSkipBathroomLabel(h, rid, geom, markerFixtures) {
+  if (isKnownRoomCode(rid)) return { skip: false, reason: '' };
 
   const label = (h.label || '').trim() || 'WC';
-  const hasFixtures = (markers?.length ?? 0) > 0;
-  const hasBoundary = hasValidRoomBoundary(geom);
+  let hasFixtures = hasFixtureClusterBoundary(markerFixtures);
+  let hasBoundary = hasValidRoomBoundary(geom) || hasFixtures;
+
+  if (isUnidentifiedRoomId(rid)) {
+    hasBoundary = hasFixtures;
+  }
 
   if (hasFixtures && hasBoundary) return { skip: false, reason: '' };
 
   const reasons = [];
-  if (isGenericBathroomLabel(label) || !(h.room_id || '').trim() || (h.room_id || '').trim().toUpperCase() === 'WC') {
+  if (isGenericBathroomLabel(label) || isUnidentifiedRoomId(rid) || !(h.room_id || '').trim() || (h.room_id || '').trim().toUpperCase() === 'WC') {
     reasons.push('missing room id');
   }
   if (!hasBoundary) reasons.push('invalid bbox');
   if (!hasFixtures) reasons.push('no fixtures');
   if (!reasons.length) return { skip: false, reason: '' };
   return { skip: true, reason: reasons.join(' / ') };
+}
+
+function hasFixtureClusterBoundary(fixtures) {
+  return (fixtures || []).some((f) => {
+    const conf = f.confidence ?? 0;
+    return (f.x ?? 0) !== 0 || (f.y ?? 0) !== 0;
+  });
 }
 
 function hasValidRoomBoundary(geom) {
@@ -82,11 +101,11 @@ export function nextUnidentifiedRoomId(seen) {
 }
 
 export function isDuplicateUnpairedLabel(h, rid, accepted) {
-  if (isValidImportRoomId(rid)) return false;
+  if (isKnownRoomCode(rid)) return false;
   const { x: hcx, y: hcy } = highlightCenter(h);
   if (!hcx && !hcy) return false;
   for (const a of accepted) {
-    if (!isValidImportRoomId(a.room_id)) continue;
+    if (!isKnownRoomCode(a.room_id)) continue;
     const dx = hcx - a.x;
     const dy = hcy - a.y;
     if (Math.hypot(dx, dy) < 280) return true;

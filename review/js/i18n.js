@@ -1,5 +1,10 @@
 /** Finnish UI strings for Review Center */
 
+/** Header progress label: reviewed rooms out of total. */
+export function formatRoomsReviewed(reviewed, total) {
+  return `${reviewed ?? 0} / ${total ?? 0} tarkistettu`;
+}
+
 export const fi = {
   brand: 'Tarkistuskeskus',
   selectProject: 'Valitse projekti',
@@ -25,7 +30,7 @@ export const fi = {
   projectTotals: 'Kokonaismäärät',
   totalsPartial: 'Määrät perustuvat keskeneräiseen tarkistukseen.',
   totalsReviewed: 'Määrät perustuvat tarkistettuihin tietoihin.',
-  totalsComplete: 'Kaikki huoneet hyväksytty.',
+  totalsComplete: 'Kaikki huoneet tarkistettu.',
   emptyTitle: 'Piirustuksen tarkistus ja varmistus',
   emptyDesc: 'Luo uusi projekti ja lataa piirustus PDF- tai PNG-muodossa. Cleor käsittelee sen automaattisesti ja avaa tarkistusnäkymän.',
   createProject: 'Luo uusi projekti',
@@ -113,6 +118,26 @@ export const fi = {
   detectionProblem: 'Tunnistusongelma',
   needsReview: 'Tarkistus vaaditaan',
   roomsApproved: (a, t) => `${a} / ${t} hyväksytty`,
+  roomsReviewed: (reviewed, total) => formatRoomsReviewed(reviewed, total),
+  trainingNotExported: 'Ei viety',
+  trainingExportedAt: (version, date) => `Viety dataset ${version} (${date})`,
+  trainingExportedVersion: (version) => `Viety dataset ${version}`,
+  trainingDataLabel: 'Koulutusdata',
+  trainingPromptTitle: 'Projektin tarkistus valmis',
+  trainingPromptBody: 'Tämä projekti on täysin tarkistettu ja valmis lisättäväksi tekoälyn koulutusdatasettiin.',
+  trainingPromptQuestion: 'Haluatko lisätä tämän projektin tekoälyn koulutusdatasettiin?',
+  trainingApprovedRooms: 'Hyväksytyt huoneet',
+  trainingRejectedRooms: 'Hylätyt väärät WC-huoneet',
+  trainingAddToDataset: 'Lisää koulutusdatasettiin',
+  trainingNotNow: 'Ei nyt',
+  trainingExporting: 'Viedään...',
+  trainingExportSuccess: 'Projekti lisätty tekoälyn koulutusdatasettiin.',
+  trainingExportFailed: 'Koulutusdatan vienti epäonnistui.',
+  trainingApprovedProgress: 'Hyväksytyt huoneet',
+  trainingBlueprints: 'Piirustuksia',
+  trainingReadyForAI: 'Valmis tekoälykoulutukseen',
+  yes: 'KYLLÄ',
+  no: 'EI',
   headerProject: 'Projekti:',
   noHistory: 'Ei historiaa vielä.',
   enterReviewer: 'Anna tarkistajan nimi ennen hyväksyntää.',

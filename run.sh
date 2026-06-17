@@ -76,16 +76,17 @@ if [[ ! -f "$IMAGE" ]]; then
     exit 1
 fi
 
-VISION_PROVIDER="${VISION_PROVIDER:-openrouter}"
+VISION_PROVIDER="${VISION_PROVIDER:-none}"
 VISION_MODEL="${VISION_MODEL:-}"
 VISION_REFINE="${VISION_REFINE:-0}"
+GEMINI_ONLY="${GEMINI_ONLY:-0}"
 
 echo "Cleor Blueprint Annotation (Go)"
-if [[ "${GEMINI_ONLY:-0}" == "1" ]]; then
+if [[ "${GEMINI_ONLY}" == "1" && "${VISION_PROVIDER}" != "none" ]]; then
     echo "  Mode:   Vision-only fixture detection (${VISION_PROVIDER})"
 else
     echo "  Mode:   Template matching + OpenCV (symbol-accurate markers)"
-    if [[ "${VISION_REFINE}" == "1" ]]; then
+    if [[ "${VISION_REFINE}" == "1" && "${VISION_PROVIDER}" != "none" ]]; then
         echo "          + ${VISION_PROVIDER} vision refine"
     fi
 fi
@@ -102,7 +103,7 @@ if [[ -n "$VISION_MODEL" ]]; then
     EXTRA_FLAGS+=(--model "$VISION_MODEL")
 fi
 EXTRA_FLAGS+=(--provider "$VISION_PROVIDER")
-if [[ "${GEMINI_ONLY:-0}" == "1" ]]; then
+if [[ "${GEMINI_ONLY}" == "1" && "${VISION_PROVIDER}" != "none" ]]; then
     EXTRA_FLAGS+=(--gemini-only)
 fi
 if [[ "${GEMINI_BLUEPRINT_ONLY:-1}" == "1" ]]; then
@@ -111,7 +112,7 @@ fi
 if [[ "${GEMINI_TWO_PASS:-1}" != "1" ]]; then
     EXTRA_FLAGS+=(--no-gemini-two-pass)
 fi
-if [[ "${VISION_REFINE:-0}" == "1" && "${GEMINI_ONLY:-0}" != "1" ]]; then
+if [[ "${VISION_REFINE:-0}" == "1" && "${GEMINI_ONLY}" != "1" && "${VISION_PROVIDER}" != "none" ]]; then
     EXTRA_FLAGS+=(--vision-refine)
 fi
 

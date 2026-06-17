@@ -123,30 +123,12 @@ export function generateMarkersForRoom(roomId, roomFixtures, counts, bbox, polyg
       });
     }
 
-    const placed = countMarkersFromList(markers);
-    const deficits = {
-      toilet: Math.max(0, (counts.toilet || 0) - placed.toilet),
-      sink: Math.max(0, (counts.sink || 0) - placed.sink),
-      urinal: Math.max(0, (counts.urinal || 0) - placed.urinal),
-    };
-    const deficitTotal = deficits.toilet + deficits.sink + deficits.urinal;
-    if (deficitTotal > 0) {
-      markers.push(...generateMarkersFromCounts(roomId, deficits, bbox, polygon));
-    }
     return markers;
   }
 
   const total = (counts.toilet || 0) + (counts.sink || 0) + (counts.urinal || 0);
   if (total > 0) return generateMarkersFromCounts(roomId, counts, bbox, polygon);
   return [];
-}
-
-function countMarkersFromList(markers) {
-  const c = { toilet: 0, sink: 0, urinal: 0 };
-  for (const m of markers) {
-    if (c[m.type] !== undefined) c[m.type]++;
-  }
-  return c;
 }
 
 /**
@@ -254,4 +236,4 @@ export function fixtureConfidenceFromMarkers(markers, labelConf) {
   return labelConf * 0.85;
 }
 
-export { MIN_BBOX_W, MIN_BBOX_H, DEFAULT_PAD, MIN_FIXTURE_CONFIDENCE };
+export { MIN_BBOX_W, MIN_BBOX_H, DEFAULT_PAD };

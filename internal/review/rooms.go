@@ -24,16 +24,26 @@ type acceptedRoomCenter struct {
 	X, Y   int
 }
 
-// IsValidImportRoomID reports whether a room id is specific enough for review import.
-func IsValidImportRoomID(rid string) bool {
+// IsKnownRoomCode reports a plan label room id (numbered, A-series, or letter N/M).
+func IsKnownRoomCode(rid string) bool {
 	rid = strings.ToUpper(strings.TrimSpace(rid))
 	if rid == "" || rid == "WC" {
 		return false
 	}
-	return strings.HasPrefix(rid, "WC-U") ||
-		numberedRoomIDPattern.MatchString(rid) ||
+	return numberedRoomIDPattern.MatchString(rid) ||
 		alphaRoomIDPattern.MatchString(rid) ||
 		letterRoomIDPattern.MatchString(rid)
+}
+
+// IsUnidentifiedRoomID reports synthetic ids for WCs without a plan room code.
+func IsUnidentifiedRoomID(rid string) bool {
+	rid = strings.ToUpper(strings.TrimSpace(rid))
+	return strings.HasPrefix(rid, "WC-U")
+}
+
+// IsValidImportRoomID reports whether a room id is specific enough for review import.
+func IsValidImportRoomID(rid string) bool {
+	return IsKnownRoomCode(rid) || IsUnidentifiedRoomID(rid)
 }
 
 // IsGenericBathroomLabel reports standalone bathroom tokens without a room code.
@@ -82,8 +92,8 @@ func highlightCenter(h models.LabelHighlight) (int, int) {
 }
 
 // ShouldSkipBathroomLabel decides whether an annotation label should not become a review room.
-func ShouldSkipBathroomLabel(h models.LabelHighlight, rid string, geom RoomGeometry, markers []models.ReviewMarker, nearbyFixtures []models.FixtureMarker) (bool, string) {
-	if IsValidImportRoomID(rid) {
+func ShouldSkipBathroomLabel(h models.LabelHighlight, rid string, geom RoomGeometry, markerFixtures []models.FixtureMarker) (bool, string) {
+	if IsKnownRoomCode(rid) {
 		return false, ""
 	}
 
@@ -92,15 +102,20 @@ func ShouldSkipBathroomLabel(h models.LabelHighlight, rid string, geom RoomGeome
 		label = "WC"
 	}
 
-	hasFixtures := len(markers) > 0 || HasFixtureClusterBoundary(nearbyFixtures)
-	hasBoundary := HasValidRoomBoundary(geom) || HasFixtureClusterBoundary(nearbyFixtures)
+	hasFixtures := HasFixtureClusterBoundary(markerFixtures)
+	hasBoundary := HasValidRoomBoundary(geom) || hasFixtures
+
+	if IsUnidentifiedRoomID(rid) {
+		// WC-U needs real fixture coordinates assigned to this label — not expanded label bbox.
+		hasBoundary = hasFixtures
+	}
 
 	if hasFixtures && hasBoundary {
 		return false, ""
 	}
 
 	reasons := make([]string, 0, 3)
-	if IsGenericBathroomLabel(label) || strings.TrimSpace(h.RoomID) == "" || strings.ToUpper(strings.TrimSpace(h.RoomID)) == "WC" {
+	if IsGenericBathroomLabel(label) || IsUnidentifiedRoomID(rid) || strings.TrimSpace(h.RoomID) == "" || strings.ToUpper(strings.TrimSpace(h.RoomID)) == "WC" {
 		reasons = append(reasons, "missing room id")
 	}
 	if !hasBoundary {
@@ -117,7 +132,7 @@ func ShouldSkipBathroomLabel(h models.LabelHighlight, rid string, geom RoomGeome
 
 // IsDuplicateUnpairedLabel reports whether a generic label sits on/near an already accepted room.
 func IsDuplicateUnpairedLabel(h models.LabelHighlight, rid string, accepted []acceptedRoomCenter) bool {
-	if IsValidImportRoomID(rid) {
+	if IsKnownRoomCode(rid) {
 		return false
 	}
 	hcx, hcy := highlightCenter(h)
@@ -125,7 +140,7 @@ func IsDuplicateUnpairedLabel(h models.LabelHighlight, rid string, accepted []ac
 		return false
 	}
 	for _, a := range accepted {
-		if !IsValidImportRoomID(a.RoomID) {
+		if !IsKnownRoomCode(a.RoomID) {
 			continue
 		}
 		if math.Hypot(float64(hcx-a.X), float64(hcy-a.Y)) < 280 {

@@ -1,22 +1,26 @@
 import { BlueprintView } from './blueprint.js';
 import { mountToolbarIcons } from './icons.js';
 import { ProjectManager } from './projects.js';
+import * as api from './api.js';
 import {
   History,
   convertRoomToPolygon,
   createRoomAt,
   deleteRoom,
+  ensureTrainingMeta,
   firstUnapprovedRoom,
   importFromAnnotations,
   insertPolygonVertex,
   isRoomLocked,
   markRoomModified,
+  markTrainingExported,
   moveRoomLabel,
   newMarkerId,
   nextUnapprovedRoom,
   removePolygonVertex,
   renameRoomId,
   reopenRoom,
+  rejectRoom,
   setRoomBBox,
   setRoomPolygon,
   updateRoomCounts,
@@ -25,6 +29,7 @@ import { countChangeDetail, logRoomEvent } from './history.js';
 import { fi } from './i18n.js';
 import { UI, syncProjectStatus } from './ui.js';
 import { exportMaaraluettelo } from './maaraluettelo.js';
+import { bindTrainingPrompt, maybeShowTrainingPrompt } from './training-prompt.js';
 
 const els = {
   emptyState: document.getElementById('empty-state'),
@@ -99,6 +104,7 @@ const els = {
   btnProjects: document.getElementById('btn-projects'),
   currentProjectLabel: document.getElementById('current-project-label'),
   btnExportJson: document.getElementById('btn-export-json'),
+  btnExportDataset: document.getElementById('btn-export-dataset'),
   btnExportPdf: document.getElementById('btn-export-pdf'),
   btnExportExcel: document.getElementById('btn-export-excel'),
   btnExportMaara: document.getElementById('btn-export-maara'),
@@ -120,6 +126,7 @@ const els = {
   btnDeleteMarker: document.getElementById('btn-delete-marker'),
   btnDeleteRoom: document.getElementById('btn-delete-room'),
   btnReopenRoom: document.getElementById('btn-reopen-room'),
+  btnRejectRoom: document.getElementById('btn-reject-room'),
   btnConvertPolygon: document.getElementById('btn-convert-polygon'),
   btnRemoveVertex: document.getElementById('btn-remove-vertex'),
   btnShowAllRooms: document.getElementById('btn-show-all-rooms'),
@@ -151,6 +158,25 @@ const els = {
   btnPickFiles: document.getElementById('btn-pick-files'),
   createFiles: document.getElementById('create-files'),
   uploadFileList: document.getElementById('upload-file-list'),
+  trainingExportText: document.getElementById('training-export-text'),
+  modalTrainingPrompt: document.getElementById('modal-training-prompt'),
+  trainingPromptBody: document.getElementById('training-prompt-body'),
+  trainingPromptSuccess: document.getElementById('training-prompt-success'),
+  trainingPromptError: document.getElementById('training-prompt-error'),
+  trainingPromptApproved: document.getElementById('training-prompt-approved'),
+  trainingPromptRejected: document.getElementById('training-prompt-rejected'),
+  trainingPromptToilet: document.getElementById('training-prompt-toilet'),
+  trainingPromptSink: document.getElementById('training-prompt-sink'),
+  trainingPromptUrinal: document.getElementById('training-prompt-urinal'),
+  trainingPromptActions: document.getElementById('training-prompt-actions'),
+  trainingPromptSuccessActions: document.getElementById('training-prompt-success-actions'),
+  trainingPromptErrorActions: document.getElementById('training-prompt-error-actions'),
+  trainingPromptErrorMsg: document.getElementById('training-prompt-error-detail'),
+  trainingSuccessStats: document.getElementById('training-success-stats'),
+  btnTrainingExportConfirm: document.getElementById('btn-training-export-confirm'),
+  btnTrainingDismiss: document.getElementById('btn-training-dismiss'),
+  btnTrainingSuccessClose: document.getElementById('btn-training-success-close'),
+  btnTrainingErrorClose: document.getElementById('btn-training-error-close'),
 };
 
 const ui = new UI(els);
@@ -173,7 +199,7 @@ const LOCKED_RESET_TOOLS = new Set([
 ]);
 
 function reviewer() {
-  return els.reviewerName.value.trim() || 'Tarkistaja';
+  return els.reviewerName?.value.trim() || 'Tarkistaja';
 }
 
 function toggleOverflowMenu(force) {
@@ -199,13 +225,16 @@ function showWorkspace() {
   els.workspace.classList.remove('hidden');
 }
 
-const projectMgr = new ProjectManager(els, {
+let projectMgr;
+try {
+  projectMgr = new ProjectManager(els, {
   async onProjectLoaded(id, rec, review, imgURL) {
     project = review;
     for (const r of project.rooms) {
       if (!r.history) r.history = [];
       if (!Array.isArray(r.markers)) r.markers = [];
     }
+    ensureTrainingMeta(project);
     project.meta.name = rec.project_name;
     project.meta.uploaded_at = rec.created_at;
     if (blueprintObjectUrl?.startsWith('blob:')) URL.revokeObjectURL(blueprintObjectUrl);
@@ -224,6 +253,7 @@ const projectMgr = new ProjectManager(els, {
     showWorkspace();
     refresh({ zoom: true });
     historyURL(id);
+    checkTrainingCompletionPrompt();
   },
   onProjectRenamed(name) {
     if (project) project.meta.name = name;
@@ -239,6 +269,10 @@ const projectMgr = new ProjectManager(els, {
     window.history.replaceState({}, '', location.pathname);
   },
 });
+} catch (err) {
+  console.error('Cleor init failed', err);
+  alert(`Cleor käynnistys epäonnistui: ${err.message}\n\nPäivitä sivu (Ctrl+Shift+R).`);
+}
 
 function scheduleSave() {
   if (!projectMgr.currentProjectId || !project) return;
@@ -251,6 +285,19 @@ function scheduleSave() {
       console.warn('Save failed', err);
     }
   }, 800);
+}
+
+async function saveReviewNow() {
+  if (!projectMgr.currentProjectId || !project) return;
+  clearTimeout(saveTimer);
+  syncProjectStatus(project);
+  await projectMgr.saveReview(project);
+}
+
+function checkTrainingCompletionPrompt() {
+  if (!project || !projectMgr.currentProjectId) return;
+  ensureTrainingMeta(project);
+  maybeShowTrainingPrompt(project, projectMgr.currentProjectId, els, saveReviewNow);
 }
 
 function currentRoom() {
@@ -282,6 +329,7 @@ function refresh({ zoom = false } = {}) {
   updateRoomNavButtons();
   if (zoom) zoomToSelectedRoom();
   scheduleSave();
+  checkTrainingCompletionPrompt();
 }
 
 function zoomToSelectedRoom() {
@@ -578,6 +626,28 @@ function changeMarkerType(type) {
   refresh({ zoom: false });
 }
 
+function rejectCurrentRoom() {
+  const room = currentRoom();
+  if (!room || isRoomLocked(room)) return;
+  const name = els.reviewerName.value.trim();
+  if (!name) {
+    alert(fi.enterReviewer);
+    els.reviewerName.focus();
+    return;
+  }
+  if (!confirm(fi.rejectConfirm)) return;
+  snapshot();
+  rejectRoom(room, 'false_bathroom');
+  logRoomEvent(room, name, 'rejected', 'false_bathroom');
+  const rejectedId = room.room_id;
+  const next = nextUnapprovedRoom(project, rejectedId);
+  if (next) selectRoom(next.room_id);
+  else {
+    refresh();
+    view.fit();
+  }
+}
+
 function approveRoom() {
   const room = currentRoom();
   if (!room || isRoomLocked(room)) return;
@@ -688,6 +758,23 @@ function exportExcel() {
   }
 }
 
+async function exportTrainingDataset() {
+  if (!projectMgr.currentProjectId) return;
+  closeOverflowMenu();
+  try {
+    const result = await api.exportTrainingDataset(projectMgr.currentProjectId);
+    if (project) {
+      markTrainingExported(project, { version: result.version });
+      refresh({ zoom: false });
+    }
+    const n = (result?.approved ?? 0) + (result?.rejected ?? 0);
+    const ver = result?.version ? ` (${result.version})` : '';
+    alert(`Koulutusdata viety${ver}: ${n} näytettä (datasets/cleor/)`);
+  } catch (err) {
+    alert(err.message || fi.trainingExportFailed);
+  }
+}
+
 function historyURL(id) {
   const url = new URL(location.href);
   url.searchParams.set('project', id);
@@ -696,6 +783,7 @@ function historyURL(id) {
 
 els.btnDevLoad.onclick = () => { closeOverflowMenu(); devLoad(); };
 els.btnExportJson.onclick = () => { closeOverflowMenu(); exportJson(); };
+els.btnExportDataset.onclick = () => { exportTrainingDataset(); };
 els.btnExportPdf.onclick = exportPng;
 els.btnExportExcel.onclick = exportExcel;
 els.btnExportMaara.onclick = exportMaara;
@@ -717,6 +805,7 @@ els.btnAddUrinal.onclick = () => setTool('add-urinal');
 els.btnDeleteMarker.onclick = () => setTool('delete');
 els.btnDeleteRoom.onclick = deleteCurrentRoom;
 els.btnApprove.onclick = approveRoom;
+els.btnRejectRoom.onclick = rejectCurrentRoom;
 els.btnReopenRoom.onclick = reopenCurrentRoom;
 els.btnConvertPolygon.onclick = convertToPolygon;
 els.btnRemoveVertex.onclick = () => setTool('remove-vertex');
@@ -780,6 +869,7 @@ document.addEventListener('keydown', (e) => {
 
 // Open project from URL ?project=project_001
 (async () => {
+  if (!projectMgr) return;
   const id = new URLSearchParams(location.search).get('project');
   if (id) {
     try {
@@ -792,3 +882,10 @@ document.addEventListener('keydown', (e) => {
 
 view.setTool('select');
 mountToolbarIcons();
+
+bindTrainingPrompt(els, () => ({
+  project,
+  projectId: projectMgr.currentId,
+  saveReview: saveReviewNow,
+  onUpdated: () => refresh({ zoom: false }),
+}));

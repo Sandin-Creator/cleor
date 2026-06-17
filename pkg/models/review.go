@@ -37,10 +37,12 @@ type ReviewConfidence struct {
 
 // RoomApproval records manual sign-off.
 type RoomApproval struct {
-	Approved   bool      `json:"approved"`
-	ApprovedBy string    `json:"approved_by,omitempty"`
-	ApprovedAt *time.Time `json:"approved_at,omitempty"`
-	Notes      string    `json:"notes,omitempty"`
+	Approved     bool       `json:"approved"`
+	ApprovedBy   string     `json:"approved_by,omitempty"`
+	ApprovedAt   *time.Time `json:"approved_at,omitempty"`
+	Notes        string     `json:"notes,omitempty"`
+	Rejected     bool       `json:"rejected,omitempty"`
+	RejectReason string     `json:"reject_reason,omitempty"`
 }
 
 // ReviewRoomCounts fixture totals for a room.
@@ -93,11 +95,20 @@ type ReviewRoom struct {
 
 // ReviewProjectMeta project-level metadata.
 type ReviewProjectMeta struct {
-	Name        string    `json:"name"`
-	UploadedAt  time.Time `json:"uploaded_at"`
-	Status      string    `json:"status"` // review_required | approved
-	Blueprint   string    `json:"blueprint_path,omitempty"`
-	SourceRun   string    `json:"source_annotations,omitempty"`
+	Name           string             `json:"name"`
+	UploadedAt     time.Time          `json:"uploaded_at"`
+	Status         string             `json:"status"` // review_required | approved
+	Blueprint      string             `json:"blueprint_path,omitempty"`
+	SourceRun      string             `json:"source_annotations,omitempty"`
+	TrainingExport *TrainingExportMeta `json:"training_export,omitempty"`
+}
+
+// TrainingExportMeta tracks dataset export and completion prompt state.
+type TrainingExportMeta struct {
+	Exported            bool       `json:"exported,omitempty"`
+	ExportedAt          *time.Time `json:"exported_at,omitempty"`
+	DatasetVersion      string     `json:"dataset_version,omitempty"`
+	TrainingPromptShown bool       `json:"training_prompt_shown,omitempty"`
 }
 
 // ReviewProject is the user-editable review state (exports use this, not raw AI).

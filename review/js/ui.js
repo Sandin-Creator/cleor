@@ -1,10 +1,17 @@
-import { countMarkers, pct, projectProgress, syncProjectStatus, updateRoomCounts, isRoomLocked, hasEditablePolygon, roomListStatus, projectFixtureTotals, allRoomsApproved } from './store.js';
+import { countMarkers, pct, projectProgress, syncProjectStatus, updateRoomCounts, isRoomLocked, isRoomRejected, isProjectReviewComplete, hasEditablePolygon, roomListStatus, projectFixtureTotals, allRoomsApproved, trainingExportStatusText } from './store.js';
 import { fi, formatFiDateShort } from './i18n.js';
 import { formatHistoryLine, visibleHistoryEntries, historyEntryMeta } from './history.js';
+
+function formatRoomsReviewed(reviewed, total) {
+  return `${reviewed ?? 0} / ${total ?? 0} tarkistettu`;
+}
 
 function roomStatusDisplay(room) {
   if (isRoomLocked(room)) {
     return { dotClass: 'approved', badge: fi.approvedCheck, badgeClass: 'status-approved' };
+  }
+  if (isRoomRejected(room)) {
+    return { dotClass: 'red', badge: fi.rejectRoom, badgeClass: 'status-problem' };
   }
   if (room.reopened) {
     return { dotClass: 'reopened', badge: fi.reopened, badgeClass: 'status-reopened' };
@@ -79,6 +86,7 @@ export class UI {
   renderProject(project) {
     const prog = projectProgress(project);
     const allApproved = allRoomsApproved(project);
+    const complete = isProjectReviewComplete(project);
 
     if (this.el.projectName) this.el.projectName.textContent = project.meta.name;
     if (this.el.uploadDate) {
@@ -112,13 +120,20 @@ export class UI {
       this.el.projectTotals.classList.toggle('totals-approved', allApproved);
     }
     if (this.el.totalsNote) {
-      if (allApproved) {
+      if (complete) {
         this.el.totalsNote.textContent = fi.totalsComplete;
         this.el.totalsNote.className = 'totals-note totals-complete';
       } else {
         this.el.totalsNote.textContent = fi.totalsPartial;
         this.el.totalsNote.className = 'totals-note totals-warning';
       }
+    }
+
+    if (this.el.trainingExportText) {
+      this.el.trainingExportText.textContent = trainingExportStatusText(project);
+      this.el.trainingExportText.className = project.meta.training_export?.exported
+        ? 'training-export-status exported'
+        : 'training-export-status not-exported';
     }
 
     this.renderHeader(project);
@@ -129,7 +144,8 @@ export class UI {
     const prog = projectProgress(project);
     if (this.el.headerProjectName) this.el.headerProjectName.textContent = project.meta.name;
     if (this.el.headerRoomsStat) {
-      this.el.headerRoomsStat.textContent = fi.roomsApproved(prog.approved, prog.total);
+      const reviewed = prog.reviewed ?? prog.approved ?? 0;
+      this.el.headerRoomsStat.textContent = formatRoomsReviewed(reviewed, prog.total);
     }
     if (this.el.headerProgressFill) this.el.headerProgressFill.style.width = `${prog.percent}%`;
     if (this.el.headerProgressPct) this.el.headerProgressPct.textContent = `${prog.percent}%`;
@@ -253,15 +269,19 @@ export class UI {
 
   _renderReviewActions(room, locked) {
     const hasRoom = !!room;
-    const canApprove = hasRoom && !locked;
+    const rejected = isRoomRejected(room);
+    const canReview = hasRoom && !locked && !rejected;
+    const canReopen = hasRoom && (locked || rejected);
 
-    this.el.btnApprove?.classList.toggle('hidden', !canApprove);
-    this.el.btnReopenRoom?.classList.toggle('hidden', !locked);
+    this.el.btnApprove?.classList.toggle('hidden', !canReview);
+    this.el.btnRejectRoom?.classList.toggle('hidden', !canReview);
+    this.el.btnReopenRoom?.classList.toggle('hidden', !canReopen);
 
-    if (this.el.btnApprove) this.el.btnApprove.disabled = !canApprove;
-    if (this.el.btnReopenRoom) this.el.btnReopenRoom.disabled = !locked;
+    if (this.el.btnApprove) this.el.btnApprove.disabled = !canReview;
+    if (this.el.btnRejectRoom) this.el.btnRejectRoom.disabled = !canReview;
+    if (this.el.btnReopenRoom) this.el.btnReopenRoom.disabled = !canReopen;
 
-    const showReviewer = canApprove;
+    const showReviewer = canReview;
     this.el.reviewerName?.classList.toggle('hidden', !showReviewer);
     this.el.reviewerLabel?.classList.toggle('hidden', !showReviewer);
     this.el.reviewerName?.closest('.detail-reviewer-row')?.classList.toggle('hidden', !showReviewer);
@@ -437,6 +457,7 @@ export class UI {
 
   setToolbarEnabled(hasProject) {
     if (this.el.btnExportJson) this.el.btnExportJson.disabled = !hasProject;
+    if (this.el.btnExportDataset) this.el.btnExportDataset.disabled = !hasProject;
     if (this.el.btnExportPdf) this.el.btnExportPdf.disabled = !hasProject;
     if (this.el.btnExportExcel) this.el.btnExportExcel.disabled = !hasProject;
     if (this.el.btnShowAllRooms) this.el.btnShowAllRooms.disabled = !hasProject;

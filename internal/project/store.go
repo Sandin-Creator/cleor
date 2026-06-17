@@ -27,6 +27,11 @@ func NewManager(root string) *Manager {
 	return &Manager{root: root}
 }
 
+// Root returns the projects storage directory.
+func (m *Manager) Root() string {
+	return m.root
+}
+
 func (m *Manager) dir(id string) string {
 	return filepath.Join(m.root, id)
 }

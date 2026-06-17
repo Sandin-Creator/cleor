@@ -1,0 +1,93 @@
+{
+  "project_id": "project_001",
+  "exported_at": "2026-06-17T06:36:49Z",
+  "rooms": [
+    {
+      "room_id": "M",
+      "bbox_changed": {
+        "from": [
+          1623,
+          706,
+          122,
+          55
+        ],
+        "to": [
+          1559,
+          616,
+          439,
+          250
+        ]
+      },
+      "markers_added": [
+        {
+          "type": "toilet",
+          "x": 1926,
+          "y": 806
+        },
+        {
+          "type": "sink",
+          "x": 1738,
+          "y": 828
+        }
+      ],
+      "markers_removed": [
+        {
+          "type": "sink",
+          "x": 1791,
+          "y": 829
+        }
+      ]
+    },
+    {
+      "room_id": "N",
+      "bbox_changed": {
+        "from": [
+          1603,
+          527,
+          80,
+          37
+        ],
+        "to": [
+          1559,
+          429,
+          288,
+          244
+        ]
+      },
+      "markers_added": [
+        {
+          "type": "toilet",
+          "x": 1765,
+          "y": 511
+        },
+        {
+          "type": "toilet",
+          "x": 1759,
+          "y": 606
+        },
+        {
+          "type": "sink",
+          "x": 1616,
+          "y": 635
+        }
+      ],
+      "markers_removed": [
+        {
+          "type": "toilet",
+          "x": 1704,
+          "y": 573
+        },
+        {
+          "type": "toilet",
+          "x": 1681,
+          "y": 655
+        },
+        {
+          "type": "sink",
+          "x": 1669,
+          "y": 635
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "project_id": "project_002",
+  "source_blueprint": "original/blueprint.png",
+  "room_id": "1017",
+  "room_label": "WC 1017",
+  "room_type": "WC",
+  "bbox_full": [
+    1188,
+    839,
+    424,
+    292
+  ],
+  "crop_bbox": [
+    1148,
+    799,
+    504,
+    372
+  ],
+  "polygon_full": [
+    [
+      1480,
+      839
+    ],
+    [
+      1573,
+      934
+    ],
+    [
+      1497,
+      1013
+    ],
+    [
+      1612,
+      1131
+    ],
+    [
+      1188,
+      1126
+    ]
+  ],
+  "markers": [
+    {
+      "type": "toilet",
+      "x": 329,
+      "y": 100,
+      "x_full": 1477,
+      "y_full": 899,
+      "confidence": 0.75,
+      "source": "human_approved"
+    },
+    {
+      "type": "toilet",
+      "x": 146,
+      "y": 279,
+      "x_full": 1294,
+      "y_full": 1078,
+      "confidence": 0.75,
+      "source": "human_approved"
+    },
+    {
+      "type": "sink",
+      "x": 195,
+      "y": 303,
+      "x_full": 1343,
+      "y_full": 1102,
+      "confidence": 0.75,
+      "source": "human_approved"
+    },
+    {
+      "type": "sink",
+      "x": 358,
+      "y": 273,
+      "x_full": 1506,
+      "y_full": 1072,
+      "confidence": 0.75,
+      "source": "human_approved"
+    },
+    {
+      "type": "sink",
+      "x": 341,
+      "y": 174,
+      "x_full": 1489,
+      "y_full": 973,
+      "confidence": 0.74,
+      "source": "human_approved"
+    }
+  ],
+  "final_counts": {
+    "toilet": 2,
+    "sink": 3,
+    "urinal": 0
+  },
+  "approved_by": "Christian",
+  "approved_at": "2026-06-17T06:43:33Z",
+  "exported_at": "2026-06-17T06:44:58Z"
+}

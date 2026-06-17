@@ -22,41 +22,60 @@ export class ProjectManager {
   }
 
   _bind() {
-    const openCreate = () => this.els.modalCreate.showModal();
-    this.els.btnNewProject.onclick = openCreate;
-    this.els.btnNewEmpty.onclick = openCreate;
-    this.els.btnNewFromSwitcher.onclick = () => {
-      this.els.modalProjects.close();
-      openCreate();
+    const openCreate = () => {
+      const modal = this.els.modalCreate;
+      if (!modal) {
+        alert('Projektin luontivalikko puuttuu. Päivitä sivu (Ctrl+Shift+R).');
+        return;
+      }
+      try {
+        modal.showModal();
+      } catch (err) {
+        console.error('showModal failed', err);
+        alert(`Projektin luonti epäonnistui: ${err.message}`);
+      }
     };
-    this.els.btnProjects.onclick = () => this.openSwitcher();
-    this.els.btnBrowseEmpty.onclick = () => this.openSwitcher();
 
-    this.els.modalProjects.querySelectorAll('[data-close="modal-projects"]').forEach((b) => {
-      b.onclick = () => this.els.modalProjects.close();
+    this.els.btnNewProject?.addEventListener('click', openCreate);
+    this.els.btnNewEmpty?.addEventListener('click', openCreate);
+    this.els.btnNewFromSwitcher?.addEventListener('click', () => {
+      this.els.modalProjects?.close();
+      openCreate();
     });
-    this.els.modalCreate.querySelectorAll('[data-close="modal-create"]').forEach((b) => {
-      b.onclick = () => this.els.modalCreate.close();
+    this.els.btnProjects?.addEventListener('click', () => this.openSwitcher());
+    this.els.btnBrowseEmpty?.addEventListener('click', () => this.openSwitcher());
+
+    this.els.modalProjects?.querySelectorAll('[data-close="modal-projects"]').forEach((b) => {
+      b.addEventListener('click', () => this.els.modalProjects?.close());
+    });
+    this.els.modalCreate?.querySelectorAll('[data-close="modal-create"]').forEach((b) => {
+      b.addEventListener('click', () => this.els.modalCreate?.close());
     });
 
-    this.els.projectSearch.oninput = () => this.renderSwitcherList(this.els.projectSearch.value);
+    this.els.projectSearch?.addEventListener('input', () => {
+      this.renderSwitcherList(this.els.projectSearch.value);
+    });
 
-    this.els.formCreate.onsubmit = (e) => {
+    this.els.formCreate?.addEventListener('submit', (e) => {
       e.preventDefault();
       this.submitCreate();
-    };
+    });
 
-    this.els.btnPickFiles.onclick = () => this.els.createFiles.click();
-    this.els.createFiles.onchange = () => this.updateFileList(this.els.createFiles.files);
+    this.els.btnPickFiles?.addEventListener('click', () => this.els.createFiles?.click());
+    this.els.createFiles?.addEventListener('change', () => {
+      this.updateFileList(this.els.createFiles.files);
+    });
 
     const dz = this.els.dropZone;
-    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
-    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
-    dz.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dz.classList.remove('dragover');
-      if (e.dataTransfer.files.length) this.updateFileList(e.dataTransfer.files);
-    });
+    if (dz) {
+      dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+      dz.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dz.classList.remove('dragover');
+        if (e.dataTransfer.files.length) this.updateFileList(e.dataTransfer.files);
+      });
+    }
   }
 
   pendingFiles = { blueprint: null, annotations: null };

@@ -1,6 +1,7 @@
 package review
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/cleor/cleor/pkg/models"
@@ -48,7 +49,7 @@ func TestShouldSkipGenericWC(t *testing.T) {
 	h := models.LabelHighlight{
 		RoomID: "", Label: "WC", BBox: [4]int{10, 10, 30, 20}, Source: "label_only",
 	}
-	skip, reason := ShouldSkipBathroomLabel(h, "", RoomGeometry{}, nil, nil)
+	skip, reason := ShouldSkipBathroomLabel(h, "", RoomGeometry{}, nil)
 	if !skip {
 		t.Fatal("expected generic WC without fixtures to be skipped")
 	}
@@ -64,7 +65,7 @@ func TestShouldImportUnidentifiedWCWithNearbyFixtures(t *testing.T) {
 	nearby := []models.FixtureMarker{
 		{Type: models.FixtureToilet, X: 150, Y: 150, Confidence: 0.8, Location: "inside_bathroom"},
 	}
-	skip, _ := ShouldSkipBathroomLabel(h, "", RoomGeometry{}, nil, nearby)
+	skip, _ := ShouldSkipBathroomLabel(h, "", RoomGeometry{}, nearby)
 	if skip {
 		t.Fatal("expected unidentified WC with nearby fixtures to be imported")
 	}
@@ -80,9 +81,53 @@ func TestShouldImportUnidentifiedWCWithSegmentBoundary(t *testing.T) {
 		FromSegment: true,
 	}
 	markers := []models.ReviewMarker{{ID: "det-X-toilet-0", Type: models.FixtureToilet, X: 150, Y: 150, RoomID: "X"}}
-	skip, _ := ShouldSkipBathroomLabel(h, "", geom, markers, markersAsFixtures(markers))
+	skip, _ := ShouldSkipBathroomLabel(h, "", geom, markersAsFixtures(markers))
 	if skip {
 		t.Fatal("expected unidentified WC with fixtures+boundary to be imported")
+	}
+}
+
+func TestShouldSkipUnidentifiedWCWithoutFixtures(t *testing.T) {
+	h := models.LabelHighlight{
+		RoomID: "WC-U1", Label: "WC ilman tunnusta", BBox: [4]int{10, 10, 80, 30}, Source: "label_only",
+	}
+	skip, reason := ShouldSkipBathroomLabel(h, "WC-U1", RoomGeometry{}, nil)
+	if !skip {
+		t.Fatal("expected WC-U without fixtures to be skipped")
+	}
+	if reason == "" {
+		t.Fatal("expected skip reason")
+	}
+}
+
+func TestFromAnnotationsSkipsWCULabelsWithoutFixtures(t *testing.T) {
+	meta := models.AnnotationMetadata{
+		BathroomLabels: []models.LabelHighlight{
+			{RoomID: "A128", Label: "WC A128", RoomType: "WC", Confidence: 0.9, BBox: [4]int{100, 100, 80, 40}, Source: "paired"},
+			{RoomID: "A129", Label: "WC A129", RoomType: "WC", Confidence: 0.9, BBox: [4]int{400, 100, 80, 40}, Source: "paired"},
+			{RoomID: "WC-U1", Label: "WC ilman tunnusta", RoomType: "WC", Confidence: 0.8, BBox: [4]int{120, 110, 80, 30}, Source: "label_only"},
+			{RoomID: "WC-U2", Label: "WC ilman tunnusta", RoomType: "WC", Confidence: 0.3, BBox: [4]int{900, 900, 80, 30}, Source: "label_only"},
+		},
+		ByRoom: map[string]map[string]int{
+			"A128": {models.FixtureToilet: 1, models.FixtureSink: 1},
+			"A129": {models.FixtureToilet: 1, models.FixtureSink: 1},
+		},
+		Fixtures: []models.FixtureMarker{
+			{Type: models.FixtureToilet, X: 150, Y: 200, Confidence: 0.8, Location: "inside_bathroom", RoomID: "A128"},
+			{Type: models.FixtureSink, X: 170, Y: 200, Confidence: 0.8, Location: "inside_bathroom", RoomID: "A128"},
+			{Type: models.FixtureToilet, X: 450, Y: 200, Confidence: 0.8, Location: "inside_bathroom", RoomID: "A129"},
+			{Type: models.FixtureSink, X: 490, Y: 200, Confidence: 0.8, Location: "inside_bathroom", RoomID: "A129"},
+		},
+	}
+
+	proj := FromAnnotations(meta, "kuopio", "bp.png", nil)
+	if len(proj.Rooms) != 2 {
+		t.Fatalf("expected 2 rooms (A128, A129), got %d", len(proj.Rooms))
+	}
+	for _, room := range proj.Rooms {
+		if strings.HasPrefix(room.RoomID, "WC-U") {
+			t.Fatalf("should not import WC-U without fixtures: %s", room.RoomID)
+		}
 	}
 }
 

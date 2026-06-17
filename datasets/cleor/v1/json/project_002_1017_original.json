@@ -1,0 +1,65 @@
+{
+  "project_id": "project_002",
+  "source_blueprint": "original/blueprint.png",
+  "room_id": "1017",
+  "room_label": "WC 1017",
+  "room_type": "WC",
+  "detection_source": "Room detection + fixture counting",
+  "review_status": "red",
+  "bbox_full": [
+    1318,
+    1041,
+    150,
+    82
+  ],
+  "markers": [
+    {
+      "type": "toilet",
+      "x_full": 1513,
+      "y_full": 937,
+      "confidence": 0.75,
+      "source": "ai"
+    },
+    {
+      "type": "toilet",
+      "x_full": 1278,
+      "y_full": 1086,
+      "confidence": 0.75,
+      "source": "ai"
+    },
+    {
+      "type": "toilet",
+      "x_full": 1157,
+      "y_full": 917,
+      "confidence": 0.75,
+      "source": "ai"
+    },
+    {
+      "type": "sink",
+      "x_full": 1479,
+      "y_full": 896,
+      "confidence": 0.75,
+      "source": "ai"
+    },
+    {
+      "type": "sink",
+      "x_full": 1484,
+      "y_full": 980,
+      "confidence": 0.74,
+      "source": "ai"
+    }
+  ],
+  "counts": {
+    "toilet": 3,
+    "sink": 2,
+    "urinal": 0
+  },
+  "confidence": {
+    "room": 0.394,
+    "boundary": 0.33490000000000003,
+    "fixtures": 0.748,
+    "ocr": 0.394,
+    "overall": 0.46772500000000006
+  },
+  "exported_at": "2026-06-17T06:44:58Z"
+}

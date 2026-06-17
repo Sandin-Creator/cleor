@@ -18,6 +18,7 @@
         <span class="chevron">▾</span>
       </button>
       <button type="button" id="btn-new-project" class="btn btn-ghost btn-sm">+ Uusi projekti</button>
+      <a href="training.html" class="btn btn-ghost btn-sm">Koulutusdata</a>
     </div>
 
     <div class="topbar-zone topbar-center" id="header-progress">
@@ -40,6 +41,7 @@
         <button type="button" id="btn-overflow-menu" class="btn btn-ghost btn-sm overflow-trigger" title="Lisää toiminnot" aria-haspopup="true">⋯</button>
         <div id="overflow-menu" class="overflow-menu hidden" role="menu">
           <button type="button" id="btn-export-json" class="overflow-item" disabled role="menuitem">Vie JSON</button>
+          <button type="button" id="btn-export-dataset" class="overflow-item" disabled role="menuitem">Vie koulutusdata</button>
           <button type="button" id="btn-dev-load" class="overflow-item dev-only" role="menuitem">Dev-lataus</button>
         </div>
       </div>
@@ -111,6 +113,10 @@
           <span class="fixture-inline fixture-urinal">Urinaali <strong id="total-urinal">0</strong></span>
         </div>
         <p id="totals-note" class="totals-note"></p>
+        <div class="training-export-row" id="training-export-row">
+          <span class="training-export-label">Koulutusdata:</span>
+          <span id="training-export-text" class="training-export-status not-exported">Ei viety</span>
+        </div>
         <div class="project-progress-compact">
           <div class="progress-bar"><div id="progress-fill"></div></div>
           <span id="progress-pct" class="project-progress-pct">0%</span>
@@ -199,6 +205,7 @@
 
         <div class="review-actions" id="review-actions">
           <button type="button" id="btn-approve" class="btn-review btn-review-approve" disabled>Hyväksy huone</button>
+          <button type="button" id="btn-reject-room" class="btn-review btn-review-reject hidden" disabled>Hylkää (väärä WC)</button>
           <button type="button" id="btn-reopen-room" class="btn-review btn-review-reopen hidden">Avaa uudelleen</button>
         </div>
 
@@ -330,6 +337,41 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/main.js"></script>
+  <dialog id="modal-training-prompt" class="modal modal-wide training-prompt-modal">
+    <div class="modal-header">
+      <h2 id="training-prompt-title">Projektin tarkistus valmis</h2>
+    </div>
+    <div id="training-prompt-body" class="training-prompt-body">
+      <p class="training-prompt-lead">Tämä projekti on täysin tarkistettu ja valmis lisättäväksi tekoälyn koulutusdatasettiin.</p>
+      <dl class="training-prompt-summary">
+        <div><dt>Hyväksytyt huoneet</dt><dd id="training-prompt-approved">0</dd></div>
+        <div><dt>Hylätyt väärät WC-huoneet</dt><dd id="training-prompt-rejected">0</dd></div>
+        <div><dt>WC-istuimet</dt><dd id="training-prompt-toilet">0</dd></div>
+        <div><dt>Altaat</dt><dd id="training-prompt-sink">0</dd></div>
+        <div><dt>Urinaalit</dt><dd id="training-prompt-urinal">0</dd></div>
+      </dl>
+      <p class="training-prompt-question">Haluatko lisätä tämän projektin tekoälyn koulutusdatasettiin?</p>
+    </div>
+    <div id="training-prompt-success" class="training-prompt-body hidden">
+      <p class="training-prompt-success-msg">Projekti lisätty tekoälyn koulutusdatasettiin.</p>
+      <pre id="training-success-stats" class="training-success-stats"></pre>
+    </div>
+    <div id="training-prompt-error" class="training-prompt-body hidden">
+      <p class="training-prompt-error-msg">Koulutusdatan vienti epäonnistui.</p>
+      <p id="training-prompt-error-detail" class="training-prompt-error-detail"></p>
+    </div>
+    <div id="training-prompt-actions" class="modal-footer training-prompt-actions">
+      <button type="button" id="btn-training-dismiss" class="btn btn-secondary">Ei nyt</button>
+      <button type="button" id="btn-training-export-confirm" class="btn btn-deliverable">Lisää koulutusdatasettiin</button>
+    </div>
+    <div id="training-prompt-success-actions" class="modal-footer hidden">
+      <button type="button" id="btn-training-success-close" class="btn">Sulje</button>
+    </div>
+    <div id="training-prompt-error-actions" class="modal-footer hidden">
+      <button type="button" id="btn-training-error-close" class="btn btn-secondary">Sulje</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="js/main.js?v=5"></script>
 </body>
 </html>

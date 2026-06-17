@@ -35,11 +35,12 @@ func Run(imagePath, outputDir string, opts models.AnnotateOptions) error {
 
 	pipelineStart := time.Now()
 
-	words, err := ocr.RunTSV(imagePath)
+	ocrStart := time.Now()
+	words, err := ocr.RunTSVCached(imagePath, opts.CacheDir)
 	if err != nil {
 		return fmt.Errorf("OCR failed: %w", err)
 	}
-	fmt.Fprintf(os.Stderr, "[annotate] OCR: %v (%d words)\n", time.Since(pipelineStart), len(words))
+	fmt.Fprintf(os.Stderr, "[annotate] OCR: %v (%d words)\n", time.Since(ocrStart), len(words))
 
 	labelStart := time.Now()
 	found := labels.FindBathroomLabels(words, imgW, imgH)
@@ -52,6 +53,7 @@ func Run(imagePath, outputDir string, opts models.AnnotateOptions) error {
 	}
 
 	highlights := labels.CollectLabelHighlights(words, filtered)
+	highlights = labels.MergeDoorStallHighlights(highlights, labels.FindDoorStallHighlights(words, imgW, imgH))
 	
 	fmt.Fprintf(os.Stderr, "[DEBUG] Candidate Room Highlights & paired room IDs:\n")
 	for i, h := range highlights {
@@ -63,12 +65,25 @@ func Run(imagePath, outputDir string, opts models.AnnotateOptions) error {
 
 	fmt.Printf("Found %d bathroom label highlight(s)\n", len(highlights))
 
-	provider := opts.VisionProvider
+	provider := strings.ToLower(strings.TrimSpace(opts.VisionProvider))
 	if provider == "" {
-		provider = "openrouter"
+		provider = config.VisionProvider()
 	}
+	visionActive := config.VisionAPIEnabled() && provider != "" && provider != "none"
+	if opts.GeminiOnly && !config.GeminiOnlyEnabled() {
+		opts.GeminiOnly = false
+	}
+	if opts.VisionRefine && !config.VisionRefineEnabled() {
+		opts.VisionRefine = false
+	}
+	if !visionActive {
+		opts.GeminiOnly = false
+		opts.VisionRefine = false
+		provider = "none"
+	}
+
 	modelName := opts.ModelName
-	if modelName == "" {
+	if modelName == "" && provider != "none" {
 		modelName = config.DefaultVisionModel(provider)
 	}
 	apiKey := config.ResolveAPIKey(provider, opts.APIKey)

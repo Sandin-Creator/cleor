@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
+	"github.com/cleor/cleor/internal/dataset"
 	reviewpkg "github.com/cleor/cleor/internal/review"
 	"github.com/cleor/cleor/pkg/models"
 )
@@ -32,8 +34,9 @@ func NewServer(repoRoot, reviewDir, projectsRoot string) *Server {
 func (s *Server) routes() {
 	s.mux.HandleFunc("/api/projects", s.handleProjects)
 	s.mux.HandleFunc("/api/projects/", s.handleProjectByID)
-	fs := http.FileServer(http.Dir(s.reviewDir))
-	s.mux.Handle("/review/", http.StripPrefix("/review/", fs))
+	s.mux.HandleFunc("/api/training/stats", s.handleTrainingStats)
+	reviewFS := noCacheJS(http.FileServer(http.Dir(s.reviewDir)))
+	s.mux.Handle("/review/", http.StripPrefix("/review/", reviewFS))
 	s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" {
 			http.Redirect(w, r, "/review/", http.StatusFound)
@@ -87,6 +90,8 @@ func (s *Server) handleProjectByID(w http.ResponseWriter, r *http.Request) {
 		s.handleReview(w, r, id)
 	case "retry":
 		s.handleRetry(w, r, id)
+	case "export-dataset":
+		s.handleExportDataset(w, r, id)
 	case "files":
 		s.serveFile(w, r, id, parts[2:])
 	default:
@@ -150,8 +155,13 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request, id string)
 			writeError(w, http.StatusNotFound, err)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Write(data)
+		var review models.ReviewProject
+		if err := json.Unmarshal(data, &review); err != nil {
+			writeError(w, http.StatusBadRequest, err)
+			return
+		}
+		dataset.SyncProjectExportMeta(s.processor.repoRoot, &review, id)
+		writeJSON(w, review)
 	case http.MethodPut:
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
@@ -258,6 +268,78 @@ func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, rec)
 }
 
+func (s *Server) handleExportDataset(w http.ResponseWriter, r *http.Request, id string) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	rec, err := s.mgr.Load(id)
+	if err != nil {
+		writeError(w, http.StatusNotFound, err)
+		return
+	}
+	reviewPath := s.mgr.Path(id, "output/review.json")
+	data, err := os.ReadFile(reviewPath)
+	if err != nil {
+		writeError(w, http.StatusNotFound, err)
+		return
+	}
+	var review models.ReviewProject
+	if err := json.Unmarshal(data, &review); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	var body struct {
+		Version string `json:"version"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+
+	blueprint := s.mgr.Path(id, rec.BlueprintImage)
+	if blueprint == "" {
+		blueprint = s.mgr.Path(id, rec.OriginalFile)
+	}
+	result, err := dataset.ExportProject(review, dataset.Options{
+		RepoRoot:     s.processor.repoRoot,
+		ProjectID:    id,
+		BlueprintAbs: blueprint,
+		Version:      strings.TrimSpace(body.Version),
+	})
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	stats, _ := dataset.ComputeTrainingStats(s.processor.repoRoot, s.mgr.Root())
+	result.TrainingStats = &stats
+
+	now := time.Now().UTC()
+	if review.Meta.TrainingExport == nil {
+		review.Meta.TrainingExport = &models.TrainingExportMeta{}
+	}
+	review.Meta.TrainingExport.Exported = true
+	review.Meta.TrainingExport.ExportedAt = &now
+	review.Meta.TrainingExport.DatasetVersion = result.Version
+	review.Meta.TrainingExport.TrainingPromptShown = true
+	if updated, err := json.MarshalIndent(review, "", "  "); err == nil {
+		_ = os.WriteFile(reviewPath, updated, 0o644)
+	}
+
+	writeJSON(w, result)
+}
+
+func (s *Server) handleTrainingStats(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	stats, err := dataset.ComputeTrainingStats(s.processor.repoRoot, s.mgr.Root())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, stats)
+}
+
 func (s *Server) handleRetry(w http.ResponseWriter, r *http.Request, id string) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -301,3 +383,12 @@ func (e simpleErr) Error() string { return string(e) }
 
 func errMissing(field string) error { return simpleErr(field + " is required") }
 func errUnknown() error             { return simpleErr("unknown error") }
+
+func noCacheJS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, ".js") || strings.HasSuffix(r.URL.Path, ".html") {
+			w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+		}
+		next.ServeHTTP(w, r)
+	})
+}

@@ -1,0 +1,37 @@
+{
+  "project_id": "project_003",
+  "source_blueprint": "original/blueprint.png",
+  "room_id": "WC-U2",
+  "room_label": "WC WC-U2",
+  "room_type": "WC",
+  "detection_source": "Room detection + fixture counting",
+  "review_status": "yellow",
+  "bbox_full": [
+    4748,
+    5715,
+    572,
+    600
+  ],
+  "markers": [
+    {
+      "type": "toilet",
+      "x_full": 4875,
+      "y_full": 5878,
+      "confidence": 0.6133562326431274,
+      "source": "ai"
+    }
+  ],
+  "counts": {
+    "toilet": 1,
+    "sink": 0,
+    "urinal": 0
+  },
+  "confidence": {
+    "room": 0.872,
+    "boundary": 0.7412,
+    "fixtures": 0.6133562326431274,
+    "ocr": 0.872,
+    "overall": 0.7746390581607818
+  },
+  "exported_at": "2026-06-17T06:59:32Z"
+}

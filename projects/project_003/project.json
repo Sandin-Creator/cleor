@@ -1,0 +1,19 @@
+{
+  "project_id": "project_003",
+  "project_name": "testi",
+  "created_at": "2026-06-17T06:49:42.692495654Z",
+  "updated_at": "2026-06-17T07:03:02.312680416Z",
+  "original_file": "original/blueprint.pdf",
+  "blueprint_image": "original/blueprint.png",
+  "annotated_image": "output/annotated_blueprint.png",
+  "annotations_json": "output/annotations.json",
+  "review_json": "output/review.json",
+  "status": "approved",
+  "approved_count": 3,
+  "total_bathrooms": 4,
+  "processing": {
+    "state": "complete",
+    "step": "Complete",
+    "percent": 100
+  }
+}
